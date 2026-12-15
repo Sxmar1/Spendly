@@ -119,6 +119,52 @@ state.budget.categoryLimits // { Groceries: 400, Bills: 1000, ... } (0 = no limi
 
 ## 3. Kris's checklist (50%) 📝
 
+### Commands for Kris (Windows and macOS, run in the VS Code terminal)
+
+**Step 1: Download the project (first time only)**
+```bash
+git clone https://github.com/Sxmar1/Spendly.git
+cd Spendly
+npm install
+```
+Then open the folder in VS Code: **File → Open Folder → Spendly**.
+
+**Step 2: Make your own branch so you don't overwrite Samar's work**
+```bash
+git checkout -b kris-features
+```
+
+**Step 3: Run the app**
+```bash
+npx expo start
+```
+Press **`a`** for the Android emulator, or scan the QR code with Expo Go on your phone.
+
+**Step 4: Build your part**
+- Open Claude Code in the `Spendly` folder (type `claude` in the terminal)
+- Paste the prompt from **section 4** below
+- If you have the Week 1–11 lecture notes, put them in a `Rescorces` folder inside `Spendly` so Claude can read them. That folder is in `.gitignore`, so it won't be pushed.
+
+**Step 5: Save and upload your work (repeat as often as you like)**
+```bash
+git add .
+git commit -m "Add groups, goals and profile screens"
+git push -u origin kris-features
+```
+
+**Step 6: Merge into main when you're done**
+- Go to https://github.com/Sxmar1/Spendly
+- Click **"Compare & pull request"**, then **"Create pull request"**, then **"Merge pull request"**
+
+**Step 7: Get Samar's latest changes (any time)**
+```bash
+git pull origin main
+```
+
+> If you install a new package, use `npx expo install <package-name>`. After pulling new changes, run `npm install` again.
+
+### What to build
+
 Follow the same pattern Samar used, so everything connects cleanly.
 
 ### A. Redux (do this first)
