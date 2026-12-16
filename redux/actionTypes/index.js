@@ -10,5 +10,15 @@ export const DELETE_TRANSACTION = 'DELETE_TRANSACTION';
 export const SET_MONTHLY_LIMIT = 'SET_MONTHLY_LIMIT';
 export const SET_CATEGORY_LIMIT = 'SET_CATEGORY_LIMIT';
 
-// ----- Kris: add your action types below this line -----
-// (groups, splitting, debts, savings goals, settings)
+//  Kris: groups 
+export const ADD_GROUP = 'ADD_GROUP';
+export const ADD_MEMBER = 'ADD_MEMBER';
+export const ADD_GROUP_EXPENSE = 'ADD_GROUP_EXPENSE';
+export const MARK_DEBT_REPAID = 'MARK_DEBT_REPAID';
+
+//  Kris: savings goals 
+export const ADD_GOAL = 'ADD_GOAL';
+export const ADD_TO_GOAL = 'ADD_TO_GOAL';
+
+//  Kris: profile and settings 
+export const UPDATE_SETTINGS = 'UPDATE_SETTINGS';

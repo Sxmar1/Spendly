@@ -23,7 +23,7 @@ import {
   sortNewestFirst,
 } from '../utils/helpers';
 
-function HomeScreen({ navigation, transactions, monthlyLimit, currency }) {
+function HomeScreen({ navigation, transactions, monthlyLimit, currency, groups }) {
   // this fades the top card in when the screen opens (Week 8 - Animations)
   const fade = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -53,6 +53,21 @@ function HomeScreen({ navigation, transactions, monthlyLimit, currency }) {
 
   // this grabs the 5 newest transactions for the "Recent" list
   const recent = sortNewestFirst(transactions).slice(0, 5);
+
+  // ----- Kris: calculate outstanding group balances -----
+  let outstandingBalance = 0;
+  let outstandingDebts = 0;
+
+  groups.forEach((group) => {
+    group.expenses.forEach((expense) => {
+      expense.debts.forEach((debt) => {
+        if (!debt.repaid) {
+          outstandingBalance += debt.amount;
+          outstandingDebts++;
+        }
+      });
+    });
+  });
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
@@ -120,6 +135,42 @@ function HomeScreen({ navigation, transactions, monthlyLimit, currency }) {
       {/* ----- Kris: put the "Outstanding group balances" card here ----- */}
       {/* example: <GroupBalanceCard navigation={navigation} /> */}
 
+      <View style={styles.groupCard}>
+        <Text style={styles.sectionTitle}>
+          👥 Outstanding Group Balances
+        </Text>
+
+        <Text
+          style={[
+            styles.groupAmount,
+            {
+              color: outstandingBalance > 0
+                ? COLORS.expense
+                : COLORS.income,
+            },
+          ]}
+        >
+          {formatMoney(outstandingBalance, currency)}
+        </Text>
+
+        <Text style={styles.groupHint}>
+          {outstandingDebts} unpaid {outstandingDebts === 1 ? 'debt' : 'debts'}
+        </Text>
+
+        {outstandingDebts === 0 && (
+          <Text style={styles.groupHint}>
+            All group balances are settled!
+          </Text>
+        )}
+
+        <TouchableOpacity
+          style={styles.groupButton}
+          onPress={() => navigation.navigate('Groups')}
+        >
+          <Text style={styles.addButtonText}>View Groups</Text>
+        </TouchableOpacity>
+      </View>
+
       {/* ---------- recent transactions ---------- */}
       <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle}>Recent Transactions</Text>
@@ -150,6 +201,9 @@ const mapStateToProps = (state) => ({
   transactions: state.transactions.list,
   monthlyLimit: state.budget.monthlyLimit,
   currency: getCurrencySymbol(state),
+
+  // ----- Kris: get groups from Redux -----
+  groups: state.groups.list,
 });
 
 export default connect(mapStateToProps)(HomeScreen);
@@ -210,4 +264,31 @@ const styles = StyleSheet.create({
   sectionTitle: { fontSize: 18, fontWeight: 'bold', color: COLORS.text },
   seeAll: { color: COLORS.primary, fontWeight: 'bold' },
   empty: { color: COLORS.subText, textAlign: 'center', marginTop: 20 },
+
+  // ----- Kris: group balance card styles -----
+  groupCard: {
+    backgroundColor: COLORS.card,
+    borderRadius: 16,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    marginTop: 16,
+  },
+  groupAmount: {
+    fontSize: 28,
+    fontWeight: 'bold',
+    marginTop: 10,
+  },
+  groupHint: {
+    fontSize: 13,
+    color: COLORS.subText,
+    marginTop: 5,
+  },
+  groupButton: {
+    backgroundColor: COLORS.primary,
+    padding: 12,
+    borderRadius: 25,
+    alignItems: 'center',
+    marginTop: 12,
+  },
 });

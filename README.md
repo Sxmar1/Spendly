@@ -2,7 +2,7 @@
 
 **By Kris Baijnauth and Samar Chughtai — CPAN-213 Cross-Platform Mobile App Development**
 
-Spendly helps people track what they spend, stay within a monthly budget, and split shared costs with friends or roommates.
+Spendly helps people track what they spend, stay within a monthly budget, split shared costs with friends or roommates, and work towards their savings goals.
 
 Built with **Expo (SDK 58) + React Native**, **React Navigation** (Week 7), and **Redux** (Week 6).
 
@@ -11,14 +11,17 @@ Built with **Expo (SDK 58) + React Native**, **React Navigation** (Week 7), and 
 ## 1. How to run the project (Windows and macOS)
 
 ### What you need
-- **Node.js** (LTS), from https://nodejs.org
-- **Visual Studio Code**
+
+- Node.js (LTS), from https://nodejs.org
+- Visual Studio Code
 - One of these:
-  - **Android Emulator** (Android Studio → Device Manager → start a device), or
-  - **Expo Go** on your phone (iPhone or Android), with the phone on the **same Wi-Fi** as your computer
+  - Android Emulator
+  - Compatible Expo Go application on your phone
+  - Web browser
 
 ### Steps
-Open the `Spendly` folder in VS Code. Then open the terminal (**Terminal → New Terminal**) and run:
+
+Open the Spendly folder in VS Code. Open the terminal and run:
 
 ```bash
 npm install
@@ -26,225 +29,354 @@ npx expo start
 ```
 
 When Expo starts:
-- Press **`a`** to open the app on the Android emulator (start the emulator first).
-- **iPhone:** open the Camera app and scan the QR code, which opens in Expo Go.
-- **Android phone:** open Expo Go and scan the QR code.
-- Press **`r`** to reload the app.
+
+- Press `a` to open the Android emulator.
+- Press `w` to open the application in a web browser.
+- Press `r` to reload the application.
+- iPhone: scan the QR code using the Camera app.
+- Android: scan the QR code using Expo Go.
+
+Your phone and computer should be connected to the same Wi-Fi network.
 
 These commands are the same on Windows and macOS.
 
 ### If something goes wrong
+
 | Problem | Fix |
 |---|---|
-| Phone can't connect | Run `npx expo start --tunnel` (helpful on school Wi-Fi) |
+| Phone cannot connect | Run `npx expo start --tunnel` |
 | Old or strange errors | Run `npx expo start --clear` |
-| Expo Go says it needs a different version | Update Expo Go from the App Store or Play Store |
-| Android emulator says "System isn't responding" | Tap **Wait**, or in Device Manager use **Cold Boot Now** |
+| Expo Go version mismatch | Use a compatible Expo Go version or emulator |
+| Android emulator is not responding | Tap Wait or use Cold Boot Now |
+| Missing web dependencies | Run `npx expo install react-dom react-native-web` |
 
 ---
 
-## 2. What Samar built (50%) ✅
+## 2. What Samar built (50%)
 
 | Feature from the proposal | Where it lives |
 |---|---|
 | Add, edit and delete expenses (amount, category, date, notes) | `screens/AddTransactionScreen.js`, `screens/TransactionsScreen.js` |
 | Income tracking | Same screens (Expense / Income toggle) |
 | Expense categories (Groceries, Transportation, Shopping, Entertainment, Bills, Other) | `constants/categories.js` |
-| Search + filter (by text, by type, by category) | `screens/TransactionsScreen.js` |
-| Monthly budget (monthly limit + limit per category) | `screens/BudgetScreen.js` |
-| Spending summary (spent, remaining, breakdown by category) | `screens/HomeScreen.js`, `screens/BudgetScreen.js` |
-| **Home / Dashboard** page | `screens/HomeScreen.js` |
-| **Transactions** page | `screens/TransactionsScreen.js` |
-| **Budget** page | `screens/BudgetScreen.js` |
+| Search and filter by text, type and category | `screens/TransactionsScreen.js` |
+| Monthly budget and category limits | `screens/BudgetScreen.js` |
+| Spending summary and category breakdown | `screens/HomeScreen.js`, `screens/BudgetScreen.js` |
+| Home / Dashboard page | `screens/HomeScreen.js` |
+| Transactions page | `screens/TransactionsScreen.js` |
+| Budget page | `screens/BudgetScreen.js` |
 | Shared navigation (bottom tabs + stack) | `App.js`, `navigation/MainTabs.js` |
-| Redux store everyone shares | `redux/` |
+| Shared Redux store | `redux/` |
 
-### Week 1–11 concepts used
+---
+
+## 3. What Kris built (50%)
+
+| Feature from the proposal | Where it lives |
+|---|---|
+| Create shared expense groups | `screens/GroupsScreen.js` |
+| Add members to groups | `screens/GroupsScreen.js` |
+| Split expenses equally | `screens/GroupsScreen.js` |
+| Split expenses using custom amounts | `screens/GroupsScreen.js` |
+| Track who owes money | `screens/GroupsScreen.js` |
+| Mark debts as repaid | `screens/GroupsScreen.js` |
+| Create savings goals | `screens/GoalsScreen.js` |
+| Add money to savings goals | `screens/GoalsScreen.js` |
+| Savings progress bars | `screens/GoalsScreen.js`, `components/ProgressBar.js` |
+| Monthly spending insights | `screens/GoalsScreen.js` |
+| Top spending category | `screens/GoalsScreen.js` |
+| Personal profile information | `screens/ProfileScreen.js` |
+| Currency preferences | `screens/ProfileScreen.js` |
+| Notification preferences | `screens/ProfileScreen.js` |
+| Outstanding group balances | `screens/HomeScreen.js` |
+| Groups, Goals and Profile navigation | `navigation/MainTabs.js` |
+| Form validation and error messages | `screens/GroupsScreen.js`, `screens/GoalsScreen.js`, `screens/ProfileScreen.js` |
+| Groups, goals and settings Redux reducers | `redux/reducers/` |
+| Additional Redux actions and action types | `redux/actions/index.js`, `redux/actionTypes/index.js` |
+
+### Shared Expenses
+
+Users can create groups and add members by name. Shared expenses can be split equally or by custom amounts.
+
+The application calculates who owes money to the person who paid. Users can mark individual debts as repaid.
+
+Outstanding group balances are also displayed on the Home dashboard.
+
+### Savings Goals
+
+Users can create savings goals with a name, target amount and an optional starting amount.
+
+Users can add money to their goals and view their progress using progress bars. The application prevents users from adding more than the remaining target amount.
+
+### Spending Insights
+
+Users can view their total monthly spending, spending by category and their highest spending category.
+
+Category bars display the percentage of monthly spending for each expense category.
+
+### Profile and Settings
+
+Users can update their name, email, currency and notification preferences.
+
+Both name and email are required when saving settings. Invalid information displays a red error message. Successful updates display a green confirmation message.
+
+Available currencies:
+
+- Canadian Dollar (CAD $)
+- US Dollar (USD $)
+- Euro (EUR €)
+- British Pound (GBP £)
+- Indian Rupee (INR ₹)
+
+The selected currency symbol is shared throughout the application using Redux.
+
+### Form Validation
+
+The application validates user input before saving information.
+
+Groups:
+
+- Group names are required.
+- Member names are required.
+- Duplicate member names are not allowed within a group.
+- Expense amounts must be valid and greater than zero.
+- Custom split amounts must add up to the total expense.
+- At least two members are required to split an expense.
+
+Goals:
+
+- Goal names are required.
+- Target amounts must be greater than zero.
+- Starting amounts cannot be negative.
+- Saved amounts cannot exceed the target amount.
+- Deposits must be greater than zero.
+- Deposits cannot exceed the remaining savings target.
+
+Profile:
+
+- Name is required.
+- Email is required.
+- Email must have a valid format.
+
+Error messages are displayed in red near the relevant form.
+
+---
+
+## 4. Week 1–11 concepts used
+
 - **Week 3:** View, Text, TextInput, ScrollView, TouchableOpacity, Image
 - **Week 4:** Flexbox layouts (`flexDirection: 'row'`, `justifyContent`, `flex: 1`)
 - **Week 5:** FlatList, Picker (`@react-native-picker/picker`), Platform checks
-- **Week 6:** Redux (actionTypes → actions → reducers → store → `connect`)
-- **Week 7:** Stack Navigator, `Stack.Group` + `screenOptions`, route params (`navigation.navigate('Add Transaction', { transaction })`)
+- **Week 6:** Redux (actionTypes → actions → reducers → store → connect)
+- **Week 7:** Stack Navigator, Stack.Group, screenOptions and route parameters
 - **Week 8:** Animated fade-in on the Home card
-- **Week 9:** Touchables (`onPress`)
-- **Week 10:** Custom animated `ProgressBar` component
-- **Week 11:** Modal (edit budget limits), Alert (confirm delete), ToastAndroid (success messages)
+- **Week 9:** Touchables and onPress
+- **Week 10:** Custom animated ProgressBar component
+- **Week 11:** Modal, Alert and ToastAndroid
 
-### Folder structure
-```
-Spendly/
-├── App.js                    ← Provider + NavigationContainer + Stack
-├── navigation/
-│   └── MainTabs.js           ← bottom tab bar (Kris adds 3 tabs here)
-├── screens/
-│   ├── HomeScreen.js         (Samar)
-│   ├── TransactionsScreen.js (Samar)
-│   ├── AddTransactionScreen.js (Samar)
-│   └── BudgetScreen.js       (Samar)
-├── components/
-│   ├── ProgressBar.js        ← reusable (Kris can use it for goals)
-│   └── TransactionItem.js
-├── redux/
-│   ├── actionTypes/index.js  ← Kris adds his types at the bottom
-│   ├── actions/index.js      ← Kris adds his actions at the bottom
-│   ├── reducers/
-│   │   ├── index.js          ← combineReducers (Kris adds his reducers)
-│   │   ├── transactions.js   (Samar)
-│   │   └── budget.js         (Samar)
-│   └── store/index.js
-├── constants/
-│   ├── colors.js             ← shared COLORS
-│   └── categories.js         ← shared categories, icons, colours
-├── utils/helpers.js          ← shared money/date/total helpers
-├── data/sampleData.js        ← starting transactions
-└── assets/logo.png           ← Spendly logo
-```
-
-### The shared data (what's in the Redux store)
-```js
-state.transactions.list   // [{ id, type: 'expense' | 'income', amount, category, date: 'YYYY-MM-DD', note }]
-state.budget.monthlyLimit // number, e.g. 2000
-state.budget.categoryLimits // { Groceries: 400, Bills: 1000, ... } (0 = no limit)
-```
-
-### Shared helpers Kris can reuse (`utils/helpers.js`)
-- `formatMoney(amount, currency)` turns `12.5` into `"$12.50"`
-- `getCurrencySymbol(state)` reads `state.settings.currencySymbol`, or `"$"` if it isn't set yet
-- `getThisMonthTransactions(list)`, `getTotals(list)`, `getSpendingByCategory(list)` are useful for the Insights charts
-- `getTodayString()`, `isValidDate()`, `makeId()`, `showMessage(text)` (Toast on Android, Alert on iOS)
-
-> Note: data is stored in Redux only (in memory), so it resets when the app restarts. We did not cover saving to the device in Weeks 1–11.
+Additional React concepts used include useState, conditional rendering, event handling and form validation.
 
 ---
 
-## 3. Kris's checklist (50%) 📝
-
-### Commands for Kris (Windows and macOS, run in the VS Code terminal)
-
-**Step 1: Download the project (first time only)**
-```bash
-git clone https://github.com/Sxmar1/Spendly.git
-cd Spendly
-npm install
-```
-Then open the folder in VS Code: **File → Open Folder → Spendly**.
-
-**Step 2: Make your own branch so you don't overwrite Samar's work**
-```bash
-git checkout -b kris-features
-```
-
-**Step 3: Run the app**
-```bash
-npx expo start
-```
-Press **`a`** for the Android emulator, or scan the QR code with Expo Go on your phone.
-
-**Step 4: Build your part**
-- Open Claude Code in the `Spendly` folder (type `claude` in the terminal)
-- Paste the prompt from **section 4** below
-- If you have the Week 1–11 lecture notes, put them in a `Rescorces` folder inside `Spendly` so Claude can read them. That folder is in `.gitignore`, so it won't be pushed.
-
-**Step 5: Save and upload your work (repeat as often as you like)**
-```bash
-git add .
-git commit -m "Add groups, goals and profile screens"
-git push -u origin kris-features
-```
-
-**Step 6: Merge into main when you're done**
-- Go to https://github.com/Sxmar1/Spendly
-- Click **"Compare & pull request"**, then **"Create pull request"**, then **"Merge pull request"**
-
-**Step 7: Get Samar's latest changes (any time)**
-```bash
-git pull origin main
-```
-
-> If you install a new package, use `npx expo install <package-name>`. After pulling new changes, run `npm install` again.
-
-### What to build
-
-Follow the same pattern Samar used, so everything connects cleanly.
-
-### A. Redux (do this first)
-- [ ] In `redux/actionTypes/index.js`, add types under the **"Kris"** comment (for example `ADD_GROUP`, `ADD_GROUP_EXPENSE`, `MARK_DEBT_REPAID`, `ADD_GOAL`, `ADD_TO_GOAL`, `UPDATE_SETTINGS`)
-- [ ] In `redux/actions/index.js`, add action creators under the **"Kris"** comment
-- [ ] Create `redux/reducers/groups.js`, `redux/reducers/goals.js`, `redux/reducers/settings.js`
-- [ ] In `redux/reducers/index.js`, uncomment and add `groups`, `goals`, `settings` in `combineReducers`
-- [ ] **Important:** the settings reducer must have `currencySymbol` (for example `'$'`) in its state. Samar's screens already read `state.settings.currencySymbol`, so changing the currency in Settings will update every screen automatically.
-
-### B. Screens + navigation
-- [ ] Create `screens/GroupsScreen.js` (Groups / Split Expenses tab)
-- [ ] Create `screens/GoalsScreen.js` (Goals / Insights tab)
-- [ ] Create `screens/ProfileScreen.js` (Profile / Settings tab)
-- [ ] In `navigation/MainTabs.js`, uncomment the 3 imports and the 3 `<Tab.Screen>` blocks
-- [ ] Any extra screens (for example `GroupDetailsScreen`, `AddGroupExpenseScreen`) go in **`App.js`** inside `<Stack.Group>`, under the "Kris" comment
-
-### C. Features from the proposal
-- [ ] **Shared expense groups:** create a group and add members by name
-- [ ] **Expense splitting:** split equally (amount ÷ members) or by custom amounts (check that they add up to the total)
-- [ ] **Debt / repayment tracking:** show who owes whom, plus a "Mark as repaid" button
-- [ ] **Savings goals:** name + target amount + saved amount, using `components/ProgressBar.js`
-- [ ] **Spending insights:** use `getSpendingByCategory(getThisMonthTransactions(state.transactions.list))` and `CATEGORY_COLORS` from `constants/categories.js` (simple bars made with Views are fine)
-- [ ] **Profile / Settings:** name, email, currency picker (sets `currencySymbol`), notifications `Switch`
-- [ ] **Home dashboard:** add an "Outstanding group balances" card in `screens/HomeScreen.js` where the comment `Kris: put the "Outstanding group balances" card here` is
-
-### D. Rules so nothing breaks
-- [ ] **Do not rename** `state.transactions`, `state.budget`, or the existing actions, because Samar's screens use them
-- [ ] Import colours from `constants/colors.js` and money formatting from `utils/helpers.js`
-- [ ] Use `connect(mapStateToProps, mapDispatchToProps)` like the existing screens
-- [ ] Install new packages with `npx expo install <package>` (not `npm install`)
-- [ ] Run `npx expo start` and test every tab before submitting
-
----
-
-## 4. Prompt for Kris to give to Claude 🤖
-
-Copy everything in the box below and paste it into Claude Code from inside the `Spendly` folder:
+## 5. Folder structure
 
 ```text
-I'm Kris, working on Spendly (React Native + Expo SDK 58) with my partner Samar for CPAN-213.
-Samar already built 50% of the app. I need you to build MY 50% only.
-
-FIRST, read these files so you follow the exact same style:
-- README.md (especially section 3, "Kris's checklist")
-- App.js and navigation/MainTabs.js
-- redux/actionTypes/index.js, redux/actions/index.js, redux/reducers/*.js, redux/store/index.js
-- screens/HomeScreen.js, screens/BudgetScreen.js, screens/TransactionsScreen.js
-- components/ProgressBar.js, constants/colors.js, constants/categories.js, utils/helpers.js
-- the Week 1–11 lecture notes in the Rescorces folder (if they're there)
-
-RULES:
-1. Keep the code simple and beginner-friendly, using only what we learned in Weeks 1–11:
-   View/Text/TextInput/ScrollView/FlatList/TouchableOpacity/Switch, Flexbox, Picker,
-   Redux with actionTypes + actions + reducers + combineReducers + connect(mapStateToProps, mapDispatchToProps),
-   React Navigation (stack + the existing bottom tabs), Animated, the custom ProgressBar, Modal, Alert, ToastAndroid.
-   No TypeScript, no Redux Toolkit, no extra UI libraries, no over-engineering.
-2. Add plain-English comments throughout, like:
-   // this is where we split the bill equally between members
-   // this is where we mark a debt as repaid
-3. DO NOT change or rename Samar's code (state.transactions, state.budget, her actions, reducers or screens).
-   Only ADD to the shared files in the spots marked "Kris".
-4. Reuse Samar's shared pieces: COLORS, CATEGORY_COLORS, ProgressBar, formatMoney, getCurrencySymbol,
-   getThisMonthTransactions, getSpendingByCategory, showMessage, makeId.
-5. Install any package with "npx expo install <name>". Keep everything working on Windows and macOS.
-
-BUILD (my 50%):
-A. Redux: add action types + action creators in the "Kris" sections, and create reducers
-   groups.js, goals.js and settings.js. Add them to combineReducers in redux/reducers/index.js.
-   settings state MUST include currencySymbol (default '$') so Samar's screens pick it up automatically.
-B. screens/GroupsScreen.js: create groups, add members, record a shared purchase,
-   split it equally or by custom amounts (check custom amounts add up), show who owes whom,
-   and a "Mark as repaid" button. Extra screens like GroupDetailsScreen go in App.js under the "Kris" comment.
-C. screens/GoalsScreen.js: savings goals (name, target, saved so far, add money, ProgressBar)
-   plus a simple Spending Insights section: this month's spending per category as simple bars
-   (Views with widths and CATEGORY_COLORS) and the top spending category.
-D. screens/ProfileScreen.js: name, email, currency Picker (CAD $, USD $, EUR €, GBP £, INR ₹)
-   that saves currencySymbol, and a notifications Switch.
-E. navigation/MainTabs.js: uncomment and wire up the Groups 👥, Goals 🎯 and Profile 👤 tabs.
-F. screens/HomeScreen.js: ONLY add an "Outstanding group balances" card where the
-   "Kris: put the Outstanding group balances card here" comment is.
-G. When you're done, update README.md: tick off my checklist and add a "What Kris built (50%)" section.
-   Then run "npx expo start" checks (e.g. npx expo export --platform android) to make sure it bundles with no errors.
+Spendly/
+├── App.js
+├── navigation/
+│   └── MainTabs.js
+├── screens/
+│   ├── HomeScreen.js
+│   ├── TransactionsScreen.js
+│   ├── AddTransactionScreen.js
+│   ├── BudgetScreen.js
+│   ├── GroupsScreen.js
+│   ├── GoalsScreen.js
+│   └── ProfileScreen.js
+├── components/
+│   ├── ProgressBar.js
+│   └── TransactionItem.js
+├── redux/
+│   ├── actionTypes/
+│   │   └── index.js
+│   ├── actions/
+│   │   └── index.js
+│   ├── reducers/
+│   │   ├── index.js
+│   │   ├── transactions.js
+│   │   ├── budget.js
+│   │   ├── groups.js
+│   │   ├── goals.js
+│   │   └── settings.js
+│   └── store/
+│       └── index.js
+├── constants/
+│   ├── colors.js
+│   └── categories.js
+├── utils/
+│   └── helpers.js
+├── data/
+│   └── sampleData.js
+└── assets/
+    └── logo.png
 ```
+
+---
+
+## 6. Redux store
+
+The application uses Redux to share data between screens.
+
+```js
+state.transactions.list
+state.budget.monthlyLimit
+state.budget.categoryLimits
+state.groups.list
+state.goals.list
+state.settings
+```
+
+### Shared helpers
+
+The following helper functions are used throughout the application:
+
+- `formatMoney(amount, currency)`
+- `getCurrencySymbol(state)`
+- `getThisMonthTransactions(list)`
+- `getTotals(list)`
+- `getSpendingByCategory(list)`
+- `getTodayString()`
+- `isValidDate()`
+- `makeId()`
+- `showMessage(text)`
+
+---
+
+## 7. Kris's completed checklist
+
+### Redux
+
+- [x] Add new action types
+- [x] Add new action creators
+- [x] Create groups reducer
+- [x] Create goals reducer
+- [x] Create settings reducer
+- [x] Connect reducers using combineReducers
+- [x] Include currencySymbol in settings
+
+### Screens and navigation
+
+- [x] Create GroupsScreen.js
+- [x] Create GoalsScreen.js
+- [x] Create ProfileScreen.js
+- [x] Add Groups tab
+- [x] Add Goals tab
+- [x] Add Profile tab
+
+### Features
+
+- [x] Create shared expense groups
+- [x] Add group members
+- [x] Equal expense splitting
+- [x] Custom expense splitting
+- [x] Debt tracking and repayment
+- [x] Savings goals
+- [x] Savings progress bars
+- [x] Monthly spending insights
+- [x] Top spending category
+- [x] Profile information
+- [x] Currency preferences
+- [x] Notification preferences
+- [x] Outstanding group balances on Home
+- [x] Form validation
+- [x] Independent error messages
+
+### Shared code
+
+- [x] Preserve existing transaction and budget reducers
+- [x] Reuse shared colours and helper functions
+- [x] Use Redux connect
+- [x] Reuse the existing ProgressBar component
+- [x] Maintain the existing green and white theme
+
+### Final verification
+
+- [x] Run application in web browser
+- [x] Test group creation and members
+- [x] Test equal and custom expense splitting
+- [x] Test debt repayment
+- [x] Test savings goals
+- [x] Test spending insights
+- [x] Test profile settings
+- [x] Test form validation
+- [x] Update README.md
+- [x] Verify Android bundle
+- [ ] Verify every tab after final changes
+- [ ] Push final changes to GitHub
+- [ ] Merge changes into main branch
+
+---
+
+## 8. Android bundle verification
+
+The Android bundle was successfully exported using:
+
+```bash
+npx expo export --platform android
+```
+
+### Results
+
+| Verification | Result |
+|---|---|
+| Android bundling | Successful |
+| Modules bundled | 887 |
+| Bundling time | 4163 ms |
+| Assets exported | 18 |
+| Android bundle size | 2.1 MB |
+| Output directory | dist |
+| Bundling errors | None |
+
+Terminal output:
+
+```text
+Starting Metro Bundler
+Android Bundled 4163ms index.js (887 modules)
+Exported: dist
+```
+
+The Android bundle was generated successfully. Testing on a physical Android device has not been completed.
+
+---
+
+## 9. Current limitations
+
+- Application data is stored in Redux memory and resets when the application restarts.
+- Currency preferences change the displayed currency symbol but do not convert amounts using exchange rates.
+- The notification switch stores a preference but does not send push notifications.
+- Shared expenses are tracked locally and are not synchronized between different users' devices.
+- Email validation checks the email format but does not verify email ownership.
+- Three moderate dependency vulnerabilities were reported by npm audit. These did not prevent the Android bundle from being generated.
+
+---
+
+## 10. GitHub repository
+
+https://github.com/Sxmar1/Spendly
+
+---
+
+## 11. Developers
+
+| Developer | Contribution |
+|---|---|
+| Samar Chughtai | 50% |
+| Kris Baijnauth | 50% |
+
+**Course:** CPAN-213 Cross-Platform Mobile App Development
+
+**School:** Humber Polytechnic
+
+**Application:** Spendly
+
+**Version:** 1.0
