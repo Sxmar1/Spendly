@@ -11,9 +11,9 @@ import TransactionsScreen from '../screens/TransactionsScreen';
 import BudgetScreen from '../screens/BudgetScreen';
 
 // ----- Kris: import your tab screens here -----
-// import GroupsScreen from '../screens/GroupsScreen';
-// import GoalsScreen from '../screens/GoalsScreen';
-// import ProfileScreen from '../screens/ProfileScreen';
+import GroupsScreen from '../screens/GroupsScreen';
+import GoalsScreen from '../screens/GoalsScreen';
+import ProfileScreen from '../screens/ProfileScreen';
 
 const Tab = createBottomTabNavigator();
 
@@ -54,7 +54,6 @@ export default function MainTabs() {
       />
 
       {/* ----- Kris: add your tabs here (same pattern as above) ----- */}
-      {/*
       <Tab.Screen
         name="Groups"
         component={GroupsScreen}
@@ -70,7 +69,6 @@ export default function MainTabs() {
         component={ProfileScreen}
         options={{ tabBarIcon: ({ focused }) => <TabIcon icon="👤" focused={focused} /> }}
       />
-      */}
     </Tab.Navigator>
   );
 }
