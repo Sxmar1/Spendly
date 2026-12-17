@@ -1,5 +1,3 @@
-// this file holds small helper functions that many screens share
-// keeping them here means we only write the maths once
 import { Platform, ToastAndroid, Alert } from 'react-native';
 
 const MONTH_NAMES = [
@@ -7,16 +5,33 @@ const MONTH_NAMES = [
   'July', 'August', 'September', 'October', 'November', 'December',
 ];
 
-// this turns a number like 12.5 into "$12.50" (and -5 into "-$5.00")
+// This is the part where we turn a number like 1234.5 into "$1,234.50" (and -5 into "-$5.00")
 export function formatMoney(amount, currencySymbol = '$') {
   const number = Number(amount);
-  const sign = number < 0 ? '-' : '';
-  return sign + currencySymbol + Math.abs(number).toFixed(2);
+
+  let sign = '';
+  if (number < 0) {
+    sign = '-';
+  }
+
+  const parts = Math.abs(number).toFixed(2).split('.');
+  const digits = parts[0];
+  const cents = parts[1];
+
+  let whole = '';
+  let count = 0;
+  for (let i = digits.length - 1; i >= 0; i--) {
+    whole = digits[i] + whole;
+    count = count + 1;
+    if (count % 3 === 0 && i > 0) {
+      whole = ',' + whole;
+    }
+  }
+
+  return sign + currencySymbol + whole + '.' + cents;
 }
 
-// this gets the currency symbol from the store
-// Kris's Settings screen will save it in state.settings.currencySymbol
-// until that exists we just use "$"
+// This is the part where we get the currency symbol the user picked on the Profile screen
 export function getCurrencySymbol(state) {
   if (state.settings && state.settings.currencySymbol) {
     return state.settings.currencySymbol;
@@ -24,54 +39,99 @@ export function getCurrencySymbol(state) {
   return '$';
 }
 
-// this returns today's date as text like "2026-12-15"
+// This is the part where we get today's date as text like "2026-12-15"
 export function getTodayString() {
-  const today = new Date();
-  const year = today.getFullYear();
-  const month = String(today.getMonth() + 1).padStart(2, '0');
-  const day = String(today.getDate()).padStart(2, '0');
-  return year + '-' + month + '-' + day;
+  return dateToString(new Date());
 }
 
-// this returns the current month as text like "2026-12"
+// This is the part where we get the current month as text like "2026-12"
 export function getCurrentMonthKey() {
   return getTodayString().substring(0, 7);
 }
 
-// this returns the current month as a nice title like "December 2026"
+// This is the part where we get the current month as a title like "December 2026"
 export function getCurrentMonthName() {
   const today = new Date();
   return MONTH_NAMES[today.getMonth()] + ' ' + today.getFullYear();
 }
 
-// this checks that a date was typed in the YYYY-MM-DD format
+// This is the part where we check the date looks like YYYY-MM-DD and is a real day on the calendar
 export function isValidDate(dateString) {
-  return /^\d{4}-\d{2}-\d{2}$/.test(dateString);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateString)) {
+    return false;
+  }
+  const rebuilt = dateToString(stringToDate(dateString));
+  return rebuilt === dateString;
 }
 
-// this keeps only the transactions from the current month
+// This is the part where we turn a Date into text like "2026-12-15"
+export function dateToString(date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return year + '-' + month + '-' + day;
+}
+
+// This is the part where we turn text like "2026-12-15" back into a Date
+export function stringToDate(dateString) {
+  const parts = dateString.split('-');
+  const year = Number(parts[0]);
+  const month = Number(parts[1]) - 1;
+  const day = Number(parts[2]);
+  return new Date(year, month, day);
+}
+
+// This is the part where we count how many days are left in this month, counting today
+export function getDaysLeftInMonth() {
+  const today = new Date();
+  const lastDay = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
+  return lastDay - today.getDate() + 1;
+}
+
+// This is the part where we turn a price into how long the user has to work to pay for it
+export function formatWorkTime(amount, hourlyWage) {
+  if (!hourlyWage || hourlyWage <= 0) {
+    return '';
+  }
+
+  const hours = amount / hourlyWage;
+
+  if (hours < 1) {
+    let minutes = Math.round(hours * 60);
+    if (minutes < 1) {
+      minutes = 1;
+    }
+    return minutes + ' min of work';
+  }
+
+  const roundedHours = Math.round(hours * 10) / 10;
+  return roundedHours + ' hrs of work';
+}
+
+// This is the part where we keep only the transactions from the current month
 export function getThisMonthTransactions(transactions) {
   const monthKey = getCurrentMonthKey();
   return transactions.filter((item) => item.date.startsWith(monthKey));
 }
 
-// this adds up all income and all expenses in a list
+// This is the part where we add up all the income, expenses and savings in a list
 export function getTotals(transactions) {
   let income = 0;
   let expenses = 0;
+  let savings = 0;
   transactions.forEach((item) => {
     if (item.type === 'income') {
       income = income + item.amount;
+    } else if (item.type === 'savings') {
+      savings = savings + item.amount;
     } else {
       expenses = expenses + item.amount;
     }
   });
-  return { income: income, expenses: expenses };
+  return { income: income, expenses: expenses, savings: savings };
 }
 
-// this adds up how much was spent in each expense category
-// example result: { Groceries: 120, Bills: 300 }
-// Kris can reuse this for the Insights charts
+// This is the part where we add up how much was spent in each expense category
 export function getSpendingByCategory(transactions) {
   const totals = {};
   transactions.forEach((item) => {
@@ -85,18 +145,57 @@ export function getSpendingByCategory(transactions) {
   return totals;
 }
 
-// this sorts transactions so the newest date is first
+// This is the part where we sort a copy of the transactions so the newest date is first
 export function sortNewestFirst(transactions) {
-  return [...transactions].sort((a, b) => (a.date < b.date ? 1 : -1));
+  const copy = [...transactions];
+  copy.sort((a, b) => {
+    if (a.date < b.date) {
+      return 1;
+    }
+    return -1;
+  });
+  return copy;
 }
 
-// this makes a unique id for each new transaction
+// This is the part where we round money to 2 decimals, for example 12.3456 becomes 12.35
+export function roundMoney(amount) {
+  return Math.round(amount * 100) / 100;
+}
+
+// This is the part where we make a unique id from the time plus a random number
 export function makeId() {
   return Date.now().toString() + Math.floor(Math.random() * 1000);
 }
 
-// this shows a quick message to the user (Week 11)
-// Android gets a Toast at the bottom, iOS gets a small Alert
+// This is the part where we ask "are you sure?" using the browser box on web and an Alert on phones
+export function confirmAction(title, message, confirmText, onConfirm, onCancel) {
+  function cancel() {
+    if (onCancel) {
+      onCancel();
+    }
+  }
+
+  if (Platform.OS === 'web') {
+    if (window.confirm(title + ': ' + message)) {
+      onConfirm();
+    } else {
+      cancel();
+    }
+    return;
+  }
+
+  Alert.alert(
+    title,
+    message,
+    [
+      { text: 'Cancel', style: 'cancel', onPress: cancel },
+      { text: confirmText, style: 'destructive', onPress: onConfirm },
+    ],
+    { cancelable: true, onDismiss: cancel }
+  );
+}
+
+// This is the part where we show a quick message, a Toast on Android and an Alert on iOS
 export function showMessage(message) {
   if (Platform.OS === 'android') {
     ToastAndroid.show(message, ToastAndroid.SHORT);

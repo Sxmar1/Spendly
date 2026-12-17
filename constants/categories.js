@@ -1,8 +1,4 @@
-// this file holds the list of categories used across the whole app
-// Samar's Transactions + Budget screens use it
-// Kris's Insights charts can import the same lists so everything matches
-
-// these are the categories for money going OUT (expenses)
+// This is the part where we list the categories for money going out
 export const EXPENSE_CATEGORIES = [
   'Groceries',
   'Transportation',
@@ -12,10 +8,10 @@ export const EXPENSE_CATEGORIES = [
   'Other',
 ];
 
-// these are the categories for money coming IN (income)
+// This is the part where we list the categories for money coming in
 export const INCOME_CATEGORIES = ['Salary', 'Freelance', 'Gift', 'Other Income'];
 
-// this is the little emoji icon shown next to each category
+// This is the part where we pick the emoji icon shown next to each category
 export const CATEGORY_ICONS = {
   Groceries: '🛒',
   Transportation: '🚗',
@@ -27,10 +23,10 @@ export const CATEGORY_ICONS = {
   Freelance: '💻',
   Gift: '🎁',
   'Other Income': '💵',
+  Savings: '🐷',
 };
 
-// this is the colour for each expense category (used for the budget bars)
-// Kris can reuse these colours in the Insights charts
+// This is the part where we pick the colour for each expense category
 export const CATEGORY_COLORS = {
   Groceries: '#2E9E4F',
   Transportation: '#2F80ED',

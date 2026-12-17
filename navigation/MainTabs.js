@@ -1,74 +1,61 @@
-// this file builds the bottom navigation bar (the tabs at the bottom of the app)
-// it works just like the Stack Navigator from Week 7, but the screens are tabs
 import React from 'react';
-import { Text } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { COLORS } from '../constants/colors';
-
-// ----- Samar's screens -----
+import useTheme from '../hooks/useTheme';
 import HomeScreen from '../screens/HomeScreen';
-import TransactionsScreen from '../screens/TransactionsScreen';
-import BudgetScreen from '../screens/BudgetScreen';
-
-// ----- Kris: import your tab screens here -----
+import ActivityScreen from '../screens/ActivityScreen';
 import GroupsScreen from '../screens/GroupsScreen';
 import GoalsScreen from '../screens/GoalsScreen';
 import ProfileScreen from '../screens/ProfileScreen';
 
 const Tab = createBottomTabNavigator();
 
-// this shows an emoji as the tab icon (faded when the tab is not selected)
-function TabIcon({ icon, focused }) {
-  return <Text style={{ fontSize: 20, opacity: focused ? 1 : 0.5 }}>{icon}</Text>;
-}
+// This is the part where each tab gets its icon name
+const TAB_ICONS = {
+  Home: 'home',
+  Activity: 'receipt',
+  Goals: 'flag',
+  Groups: 'people',
+  Profile: 'person-circle',
+};
 
+// This is the part where we build the bottom tab bar
 export default function MainTabs() {
-  // these options are shared by every tab (header colours + tab bar colours)
-  var options = {
-    headerStyle: { backgroundColor: COLORS.primary },
-    headerTintColor: 'white',
-    headerTitleAlign: 'center',
-    headerTitleStyle: { fontWeight: 'bold' },
-    tabBarActiveTintColor: COLORS.primary,
-    tabBarInactiveTintColor: COLORS.subText,
-    tabBarLabelStyle: { fontSize: 11, fontWeight: 'bold' },
+  const { colors } = useTheme();
+
+  // This is the part where every tab shares the same header and tab bar colours
+  const options = ({ route }) => {
+    return {
+      headerStyle: { backgroundColor: colors.background },
+      headerShadowVisible: false,
+      headerTintColor: colors.text,
+      headerTitleAlign: 'left',
+      headerTitleStyle: { fontWeight: '800', fontSize: 24 },
+      tabBarActiveTintColor: colors.primary,
+      tabBarInactiveTintColor: colors.subText,
+      tabBarLabelStyle: { fontSize: 11, fontWeight: '700' },
+      tabBarStyle: {
+        backgroundColor: colors.card,
+        borderTopColor: colors.border,
+      },
+      tabBarIcon: ({ focused, color, size }) => {
+        // This is the part where the icon is filled when the tab is selected and outlined when it is not
+        let iconName = TAB_ICONS[route.name] + '-outline';
+        if (focused) {
+          iconName = TAB_ICONS[route.name];
+        }
+        return <Ionicons name={iconName} size={size} color={color} />;
+      },
+    };
   };
 
   return (
     <Tab.Navigator screenOptions={options}>
-      {/* ----- Samar's tabs ----- */}
-      <Tab.Screen
-        name="Home"
-        component={HomeScreen}
-        options={{ tabBarIcon: ({ focused }) => <TabIcon icon="🏠" focused={focused} /> }}
-      />
-      <Tab.Screen
-        name="Transactions"
-        component={TransactionsScreen}
-        options={{ tabBarIcon: ({ focused }) => <TabIcon icon="📋" focused={focused} /> }}
-      />
-      <Tab.Screen
-        name="Budget"
-        component={BudgetScreen}
-        options={{ tabBarIcon: ({ focused }) => <TabIcon icon="💰" focused={focused} /> }}
-      />
-
-      {/* ----- Kris: add your tabs here (same pattern as above) ----- */}
-      <Tab.Screen
-        name="Groups"
-        component={GroupsScreen}
-        options={{ tabBarIcon: ({ focused }) => <TabIcon icon="👥" focused={focused} /> }}
-      />
-      <Tab.Screen
-        name="Goals"
-        component={GoalsScreen}
-        options={{ tabBarIcon: ({ focused }) => <TabIcon icon="🎯" focused={focused} /> }}
-      />
-      <Tab.Screen
-        name="Profile"
-        component={ProfileScreen}
-        options={{ tabBarIcon: ({ focused }) => <TabIcon icon="👤" focused={focused} /> }}
-      />
+      <Tab.Screen name="Home" component={HomeScreen} options={{ headerShown: false }} />
+      <Tab.Screen name="Activity" component={ActivityScreen} />
+      <Tab.Screen name="Goals" component={GoalsScreen} />
+      <Tab.Screen name="Groups" component={GroupsScreen} />
+      <Tab.Screen name="Profile" component={ProfileScreen} />
     </Tab.Navigator>
   );
 }

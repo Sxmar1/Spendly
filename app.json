@@ -5,7 +5,7 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/logo.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true
     },
@@ -13,10 +13,21 @@
       "adaptiveIcon": {
         "backgroundColor": "#1E7B34",
         "foregroundImage": "./assets/logo.png"
-      }
+      },
+      "package": "com.spendly.app",
+      "versionCode": 1
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "plugins": [
+      "@react-native-community/datetimepicker"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "6a8b5557-11c8-472e-87c6-4f434703abff"
+      }
+    },
+    "owner": "imnot_sxamar"
   }
 }

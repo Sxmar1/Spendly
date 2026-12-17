@@ -1,57 +1,85 @@
 import React, { useState } from 'react';
-import {
-  View,
-  Text,
-  TextInput,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-} from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { connect } from 'react-redux';
 import ProgressBar from '../components/ProgressBar';
-import { addGoal, addToGoal } from '../redux/actions';
-import { COLORS } from '../constants/colors';
-import { CATEGORY_COLORS } from '../constants/categories';
 import {
+  Button,
+  Card,
+  EmptyState,
+  ErrorText,
+  Field,
+  IconCircle,
+  ModalSheet,
+  Screen,
+  SectionHeader,
+} from '../components/ui';
+import { addGoal, addToGoal, editGoal, deleteGoal } from '../redux/actions';
+import { useThemedStyles } from '../hooks/useTheme';
+import { SPACING, RADIUS, FONT } from '../constants/theme';
+import { CATEGORY_COLORS, CATEGORY_ICONS } from '../constants/categories';
+import {
+  confirmAction,
   formatMoney,
   getCurrencySymbol,
   getThisMonthTransactions,
   getSpendingByCategory,
   getCurrentMonthName,
+  getTodayString,
   makeId,
+  showMessage,
 } from '../utils/helpers';
 
+// This is the part where we build the goals screen
 function GoalsScreen({
+  navigation,
   goals,
   transactions,
   currency,
   createGoal,
   saveMoney,
+  changeGoal,
+  removeGoal,
 }) {
+  const { colors, styles } = useThemedStyles(makeStyles);
+
+  // This is the part where we keep track of the new goal form
+  const [showCreate, setShowCreate] = useState(false);
   const [goalName, setGoalName] = useState('');
   const [targetAmount, setTargetAmount] = useState('');
   const [savedAmount, setSavedAmount] = useState('');
+  const [goalError, setGoalError] = useState('');
+
+  // This is the part where we keep track of adding money to a goal
   const [selectedGoal, setSelectedGoal] = useState('');
   const [deposit, setDeposit] = useState('');
-
-  // each section has its own error message
-  const [goalError, setGoalError] = useState('');
   const [depositError, setDepositError] = useState('');
 
-  // this is where we create a savings goal
+  // This is the part where we keep track of the edit goal pop-up
+  const [editingGoal, setEditingGoal] = useState(null);
+  const [editName, setEditName] = useState('');
+  const [editTarget, setEditTarget] = useState('');
+  const [editError, setEditError] = useState('');
+
+  // This is the part where we create a new savings goal
   const handleAddGoal = () => {
     const target = Number(targetAmount);
     const saved = Number(savedAmount);
 
-    if (
-      goalName.trim() === '' ||
-      !Number.isFinite(target) ||
-      !Number.isFinite(saved) ||
-      target <= 0 ||
-      saved < 0 ||
-      saved > target
-    ) {
-      setGoalError('Please enter a valid goal and amount.');
+    if (goalName.trim() === '') {
+      setGoalError('Please enter a goal name.');
+      return;
+    }
+    if (!Number.isFinite(target) || target <= 0) {
+      setGoalError('Target amount must be greater than zero.');
+      return;
+    }
+    if (!Number.isFinite(saved) || saved < 0) {
+      setGoalError('Starting amount cannot be negative.');
+      return;
+    }
+    if (saved > target) {
+      setGoalError('Starting amount cannot be more than the target.');
       return;
     }
 
@@ -63,14 +91,16 @@ function GoalsScreen({
     };
 
     createGoal(goal);
+    showMessage('Goal created');
 
     setGoalName('');
     setTargetAmount('');
     setSavedAmount('');
     setGoalError('');
+    setShowCreate(false);
   };
 
-  // this is where we add money to a savings goal
+  // This is the part where we add money to a goal and save it as a savings transaction
   const handleAddMoney = (goal) => {
     const amount = Number(deposit);
 
@@ -79,370 +109,383 @@ function GoalsScreen({
       return;
     }
 
+    const amountLeft = goal.target - goal.saved;
     if (goal.saved + amount > goal.target) {
-      setDepositError('Amount exceeds the savings target.');
+      setDepositError('That is more than you still need (' + formatMoney(amountLeft, currency) + ').');
       return;
     }
 
-    saveMoney(goal.id, amount);
+    const transaction = {
+      id: makeId(),
+      type: 'savings',
+      amount: amount,
+      category: 'Savings',
+      date: getTodayString(),
+      note: goal.name,
+      goalId: goal.id,
+      createdAt: Date.now(),
+    };
+    saveMoney(goal.id, amount, transaction);
+    showMessage(formatMoney(amount, currency) + ' added to ' + goal.name);
 
     setDeposit('');
     setSelectedGoal('');
     setDepositError('');
   };
 
-  // this is where we calculate this month's spending
+  // This is the part where we open the add money box under a goal
+  const openDeposit = (goal) => {
+    setSelectedGoal(goal.id);
+    setDeposit('');
+    setDepositError('');
+  };
+
+  // This is the part where we open the edit pop-up with the goal's current values
+  const openEditor = (goal) => {
+    setEditingGoal(goal);
+    setEditName(goal.name);
+    setEditTarget(String(goal.target));
+    setEditError('');
+  };
+
+  // This is the part where we save the edited goal
+  const handleSaveEdit = () => {
+    const target = Number(editTarget);
+
+    if (editName.trim() === '') {
+      setEditError('Please enter a goal name.');
+      return;
+    }
+    if (!Number.isFinite(target) || target <= 0) {
+      setEditError('Target must be greater than zero.');
+      return;
+    }
+    if (target < editingGoal.saved) {
+      setEditError(
+        'Target cannot be less than what you already saved (' +
+          formatMoney(editingGoal.saved, currency) + ').'
+      );
+      return;
+    }
+
+    changeGoal(editingGoal.id, { name: editName.trim(), target: target });
+    setEditingGoal(null);
+    showMessage('Goal updated');
+  };
+
+  // This is the part where we ask before deleting a goal
+  const handleDelete = (goal) => {
+    const message = 'Delete "' + goal.name + '"? Any deposits you made to it will be removed from your transactions.';
+
+    confirmAction('Delete goal', message, 'Delete', () => {
+      removeGoal(goal.id);
+      if (selectedGoal === goal.id) {
+        setSelectedGoal('');
+      }
+      showMessage('Goal deleted');
+    });
+  };
+
+  // This is the part where we add up all the goals for the summary card
+  let totalSaved = 0;
+  let totalTarget = 0;
+  goals.forEach((goal) => {
+    totalSaved += goal.saved;
+    totalTarget += goal.target;
+  });
+
+  let goalWord = 'goals';
+  if (goals.length === 1) {
+    goalWord = 'goal';
+  }
+
+  // This is the part where we work out this month's spending by category
   const thisMonth = getThisMonthTransactions(transactions);
   const spending = getSpendingByCategory(thisMonth);
   const categories = Object.keys(spending);
+  categories.sort((a, b) => spending[b] - spending[a]);
 
   let totalSpending = 0;
-  let topCategory = '';
-  let highestAmount = 0;
-
   categories.forEach((category) => {
     totalSpending += spending[category];
-
-    if (spending[category] > highestAmount) {
-      highestAmount = spending[category];
-      topCategory = category;
-    }
   });
 
+  let topCategory = '';
+  if (categories.length > 0) {
+    topCategory = categories[0];
+  }
+
   return (
-    <ScrollView
-      style={styles.screen}
-      contentContainerStyle={styles.content}
-      keyboardShouldPersistTaps="handled"
-    >
-      <Text style={styles.title}>Savings Goals</Text>
+    <Screen contentStyle={{ paddingTop: SPACING.xs }}>
+      {/* This is the part where we show the summary card */}
+      <Card style={styles.summary}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.summaryLabel}>Saved across {goals.length} {goalWord}</Text>
+          <Text style={styles.summaryValue}>{formatMoney(totalSaved, currency)}</Text>
+          {totalTarget > 0 && (
+            <Text style={styles.summaryLabel}>of {formatMoney(totalTarget, currency)}</Text>
+          )}
+        </View>
+        <Button title="New goal" icon="add" small onPress={() => setShowCreate(true)} style={{ marginTop: 0 }} />
+      </Card>
 
-      <Text style={styles.hint}>
-        Set savings targets and track your progress.
-      </Text>
-
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>Create Goal</Text>
-
-        <TextInput
-          style={styles.input}
-          placeholder="Goal name"
-          value={goalName}
-          onChangeText={setGoalName}
-        />
-
-        <TextInput
-          style={styles.input}
-          placeholder="Target amount"
-          keyboardType="decimal-pad"
-          value={targetAmount}
-          onChangeText={setTargetAmount}
-        />
-
-        <TextInput
-          style={styles.input}
-          placeholder="Amount already saved (optional)"
-          keyboardType="decimal-pad"
-          value={savedAmount}
-          onChangeText={setSavedAmount}
-        />
-
-        <TouchableOpacity
-          style={styles.button}
-          onPress={handleAddGoal}
-        >
-          <Text style={styles.buttonText}>Create Goal</Text>
-        </TouchableOpacity>
-
-        {goalError !== '' && (
-          <Text style={styles.error}>{goalError}</Text>
-        )}
-      </View>
-
-      <Text style={styles.sectionTitle}>Your Goals</Text>
+      {/* This is the part where we show the list of goals */}
+      <SectionHeader title="Your goals" />
 
       {goals.length === 0 && (
-        <Text style={styles.hint}>No savings goals yet.</Text>
+        <EmptyState
+          icon="flag-outline"
+          title="No savings goals yet"
+          text="Saving for a laptop, a trip or an emergency fund? Create a goal to track it."
+        />
       )}
 
       {goals.map((goal) => {
-        const percent = Math.round(
-          (goal.saved / goal.target) * 100
-        );
+        const percent = Math.round((goal.saved / goal.target) * 100);
+        const isDone = goal.saved >= goal.target;
+        const isOpen = selectedGoal === goal.id;
+
+        let iconName = 'flag';
+        let iconColor = colors.primary;
+        let iconBackground = colors.primarySoft;
+        let subText = formatMoney(goal.target - goal.saved, currency) + ' to go';
+        if (isDone) {
+          iconName = 'trophy';
+          iconColor = colors.warning;
+          iconBackground = colors.warningSoft;
+          subText = 'Goal completed 🎉';
+        }
 
         return (
-          <View key={goal.id} style={styles.card}>
-            <Text style={styles.cardTitle}>{goal.name}</Text>
+          <Card key={goal.id}>
+            <View style={styles.goalHeader}>
+              <IconCircle icon={iconName} color={iconColor} background={iconBackground} size={40} />
+              <View style={{ flex: 1, marginLeft: SPACING.md }}>
+                <Text style={styles.goalName}>{goal.name}</Text>
+                <Text style={styles.goalSub}>{subText}</Text>
+              </View>
+              <TouchableOpacity onPress={() => openEditor(goal)} hitSlop={8} style={styles.iconButton}>
+                <Ionicons name="create-outline" size={20} color={colors.subText} />
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => handleDelete(goal)} hitSlop={8} style={styles.iconButton}>
+                <Ionicons name="trash-outline" size={20} color={colors.subText} />
+              </TouchableOpacity>
+            </View>
 
-            <Text style={styles.amount}>
-              {formatMoney(goal.saved, currency)} /{' '}
-              {formatMoney(goal.target, currency)}
-            </Text>
+            <View style={styles.amountRow}>
+              <Text style={styles.goalAmount}>{formatMoney(goal.saved, currency)}</Text>
+              <Text style={styles.goalTarget}> / {formatMoney(goal.target, currency)}</Text>
+              <Text style={styles.percent}>{percent}%</Text>
+            </View>
 
             <ProgressBar
               progress={goal.saved}
               min={0}
               max={goal.target}
-              barColor={COLORS.primary}
-              backColor={COLORS.primaryLight}
-              borderColor={COLORS.border}
+              barColor={iconColor}
+              backColor={colors.cardAlt}
+              height={10}
             />
 
-            <Text style={styles.hint}>
-              {percent}% completed
-            </Text>
-
-            <Text style={styles.label}>
-              Remaining:{' '}
-              {formatMoney(goal.target - goal.saved, currency)}
-            </Text>
-
-            {goal.saved >= goal.target ? (
-              <Text style={styles.completed}>
-                Goal Completed!
-              </Text>
-            ) : (
-              <TouchableOpacity
-                style={styles.button}
-                onPress={() => {
-                  setSelectedGoal(goal.id);
-                  setDeposit('');
-                  setDepositError('');
-                }}
-              >
-                <Text style={styles.buttonText}>Add Money</Text>
-              </TouchableOpacity>
+            {!isDone && !isOpen && (
+              <Button
+                title="Add money"
+                icon="add-circle-outline"
+                variant="secondary"
+                small
+                onPress={() => openDeposit(goal)}
+                style={{ marginTop: SPACING.md }}
+              />
             )}
 
-            {selectedGoal === goal.id && (
-              <View>
-                <TextInput
-                  style={styles.input}
+            {isOpen && (
+              <View style={styles.depositRow}>
+                <Field
                   placeholder="Amount to add"
                   keyboardType="decimal-pad"
                   value={deposit}
-                  onChangeText={setDeposit}
+                  onChangeText={(value) => {
+                    setDeposit(value);
+                    setDepositError('');
+                  }}
+                  autoFocus={true}
+                  style={{ flex: 1, marginTop: 0 }}
                 />
-
-                <TouchableOpacity
-                  style={styles.button}
-                  onPress={() => handleAddMoney(goal)}
-                >
-                  <Text style={styles.buttonText}>Save</Text>
+                <Button title="Save" small onPress={() => handleAddMoney(goal)} style={styles.depositButton} />
+                <TouchableOpacity onPress={() => setSelectedGoal('')} style={styles.iconButton}>
+                  <Ionicons name="close" size={22} color={colors.subText} />
                 </TouchableOpacity>
-
-                {depositError !== '' && (
-                  <Text style={styles.error}>{depositError}</Text>
-                )}
               </View>
             )}
-          </View>
+            {isOpen && <ErrorText text={depositError} />}
+          </Card>
         );
       })}
 
-      {/* this is where we display spending insights */}
+      {/* This is the part where we show the spending insights */}
+      <SectionHeader title="Insights" />
 
-      <Text style={styles.sectionTitle}>Spending Insights</Text>
+      <Card onPress={() => navigation.navigate('Why You Spend')} style={styles.whyCard}>
+        <IconCircle emoji="🧠" size={44} />
+        <View style={{ flex: 1, marginHorizontal: SPACING.md }}>
+          <Text style={styles.goalName}>Why you spend</Text>
+          <Text style={styles.goalSub}>Moods, regrets and hours of work</Text>
+        </View>
+        <Ionicons name="chevron-forward" size={20} color={colors.subText} />
+      </Card>
 
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>
-          {getCurrentMonthName()}
-        </Text>
-
-        <Text style={styles.label}>Total Spending</Text>
-
-        <Text style={styles.total}>
+      <Card>
+        <Text style={styles.summaryLabel}>{getCurrentMonthName()} spending</Text>
+        <Text style={[styles.summaryValue, { color: colors.expense }]}>
           {formatMoney(totalSpending, currency)}
         </Text>
 
         {categories.length === 0 && (
-          <Text style={styles.hint}>
-            No expenses recorded this month.
-          </Text>
+          <Text style={styles.goalSub}>No expenses recorded this month.</Text>
         )}
 
-        {categories.map((category) => {
-          const percent = totalSpending > 0
-            ? (spending[category] / totalSpending) * 100
-            : 0;
-
-          return (
-            <View key={category} style={styles.category}>
-              <View style={styles.categoryRow}>
-                <Text style={styles.label}>{category}</Text>
-
-                <Text style={styles.label}>
-                  {formatMoney(spending[category], currency)}
-                </Text>
-              </View>
-
-              <View style={styles.barBackground}>
-                <View
-                  style={[
-                    styles.bar,
-                    {
-                      width: percent + '%',
-                      backgroundColor:
-                        CATEGORY_COLORS[category] || COLORS.primary,
-                    },
-                  ]}
-                />
-              </View>
-
-              <Text style={styles.hint}>
-                {Math.round(percent)}% of spending
-              </Text>
-            </View>
-          );
-        })}
-
         {topCategory !== '' && (
-          <View style={styles.insight}>
-            <Text style={styles.cardTitle}>
-              Top Spending Category
-            </Text>
-
-            <Text style={styles.label}>{topCategory}</Text>
-
-            <Text style={styles.amount}>
-              {formatMoney(highestAmount, currency)}
+          <View style={styles.topBox}>
+            <Text style={styles.topText}>
+              🏆 Top category: {CATEGORY_ICONS[topCategory]} {topCategory} ·{' '}
+              {formatMoney(spending[topCategory], currency)}
             </Text>
           </View>
         )}
-      </View>
-    </ScrollView>
+
+        {categories.map((category) => {
+          let percent = 0;
+          if (totalSpending > 0) {
+            percent = (spending[category] / totalSpending) * 100;
+          }
+
+          let barColor = colors.primary;
+          if (CATEGORY_COLORS[category]) {
+            barColor = CATEGORY_COLORS[category];
+          }
+
+          return (
+            <View key={category} style={styles.categoryRow}>
+              <View style={styles.categoryTop}>
+                <Text style={styles.categoryName}>
+                  {CATEGORY_ICONS[category]} {category}
+                </Text>
+                <Text style={styles.categoryAmount}>
+                  {formatMoney(spending[category], currency)}
+                  <Text style={styles.goalSub}>  {Math.round(percent)}%</Text>
+                </Text>
+              </View>
+              <ProgressBar
+                progress={percent}
+                min={0}
+                max={100}
+                barColor={barColor}
+                backColor={colors.cardAlt}
+                height={8}
+              />
+            </View>
+          );
+        })}
+      </Card>
+
+      {/* This is the part where we show the new goal pop-up */}
+      <ModalSheet visible={showCreate} onClose={() => setShowCreate(false)} title="New goal">
+        <Field
+          label="Goal name"
+          placeholder="e.g. New laptop"
+          value={goalName}
+          onChangeText={(value) => {
+            setGoalName(value);
+            setGoalError('');
+          }}
+        />
+        <Field
+          label="Target amount"
+          placeholder="0.00"
+          keyboardType="decimal-pad"
+          value={targetAmount}
+          onChangeText={(value) => {
+            setTargetAmount(value);
+            setGoalError('');
+          }}
+        />
+        <Field
+          label="Already saved (optional)"
+          placeholder="0.00"
+          keyboardType="decimal-pad"
+          value={savedAmount}
+          onChangeText={(value) => {
+            setSavedAmount(value);
+            setGoalError('');
+          }}
+        />
+        <ErrorText text={goalError} />
+        <Button title="Create Goal" icon="flag" onPress={handleAddGoal} style={{ marginTop: SPACING.lg }} />
+      </ModalSheet>
+
+      {/* This is the part where we show the edit goal pop-up */}
+      <ModalSheet visible={editingGoal !== null} onClose={() => setEditingGoal(null)} title="Edit goal">
+        <Field label="Name" value={editName} onChangeText={setEditName} />
+        <Field
+          label="Target amount"
+          keyboardType="decimal-pad"
+          value={editTarget}
+          onChangeText={setEditTarget}
+        />
+        <ErrorText text={editError} />
+        <Button title="Save" onPress={handleSaveEdit} style={{ marginTop: SPACING.lg }} />
+      </ModalSheet>
+    </Screen>
   );
 }
 
-// this gets the data from Redux
-const mapStateToProps = (state) => ({
-  goals: state.goals.list,
-  transactions: state.transactions.list,
-  currency: getCurrencySymbol(state),
-});
+// This is the part where we get the goals and transactions from Redux
+const mapStateToProps = (state) => {
+  return {
+    goals: state.goals.list,
+    transactions: state.transactions.list,
+    currency: getCurrencySymbol(state),
+  };
+};
 
-// this sends our actions to Redux
-const mapDispatchToProps = (dispatch) => ({
-  createGoal: (goal) => dispatch(addGoal(goal)),
+// This is the part where we send our goal actions to Redux
+const mapDispatchToProps = (dispatch) => {
+  return {
+    createGoal: (goal) => dispatch(addGoal(goal)),
+    saveMoney: (goalId, amount, transaction) => dispatch(addToGoal(goalId, amount, transaction)),
+    changeGoal: (goalId, changes) => dispatch(editGoal(goalId, changes)),
+    removeGoal: (goalId) => dispatch(deleteGoal(goalId)),
+  };
+};
 
-  saveMoney: (goalId, amount) =>
-    dispatch(addToGoal(goalId, amount)),
-});
+export default connect(mapStateToProps, mapDispatchToProps)(GoalsScreen);
 
-export default connect(
-  mapStateToProps,
-  mapDispatchToProps
-)(GoalsScreen);
-
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-  },
-  content: {
-    padding: 16,
-    paddingBottom: 30,
-  },
-  title: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: COLORS.primaryDark,
-  },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: COLORS.text,
-    marginTop: 16,
-    marginBottom: 8,
-  },
-  card: {
-    backgroundColor: COLORS.card,
-    borderRadius: 16,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    marginVertical: 8,
-  },
-  cardTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: COLORS.text,
-    marginBottom: 8,
-  },
-  hint: {
-    fontSize: 13,
-    color: COLORS.subText,
-    marginVertical: 6,
-  },
-  label: {
-    fontSize: 15,
-    color: COLORS.text,
-    marginBottom: 6,
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 12,
-    padding: 12,
-    marginVertical: 6,
-    backgroundColor: COLORS.card,
-    color: COLORS.text,
-  },
-  button: {
-    backgroundColor: COLORS.primary,
-    padding: 12,
-    borderRadius: 25,
-    alignItems: 'center',
-    marginTop: 10,
-  },
-  buttonText: {
-    color: 'white',
-    fontWeight: 'bold',
-    fontSize: 15,
-  },
-  amount: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: COLORS.primary,
-    marginBottom: 10,
-  },
-  total: {
-    fontSize: 26,
-    fontWeight: 'bold',
-    color: COLORS.expense,
-    marginBottom: 12,
-  },
-  completed: {
-    color: COLORS.income,
-    fontWeight: 'bold',
-    marginTop: 10,
-  },
-  category: {
-    marginVertical: 8,
-  },
-  categoryRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  barBackground: {
-    height: 12,
-    backgroundColor: COLORS.primaryLight,
-    borderRadius: 10,
-    overflow: 'hidden',
-  },
-  bar: {
-    height: 12,
-    borderRadius: 10,
-  },
-  insight: {
-    backgroundColor: COLORS.primaryLight,
-    padding: 12,
-    borderRadius: 12,
-    marginTop: 12,
-  },
-  error: {
-    color: COLORS.expense,
-    fontWeight: 'bold',
-    marginTop: 10,
-  },
-});
+// This is the part where we set up the styles for this screen
+const makeStyles = (colors) =>
+  StyleSheet.create({
+    summary: { flexDirection: 'row', alignItems: 'center', marginTop: SPACING.sm },
+    summaryLabel: { fontSize: FONT.small, color: colors.subText, fontWeight: '600' },
+    summaryValue: { fontSize: FONT.h1, fontWeight: '800', color: colors.text, marginVertical: 2 },
+    goalHeader: { flexDirection: 'row', alignItems: 'center' },
+    goalName: { fontSize: FONT.h3, fontWeight: '800', color: colors.text },
+    goalSub: { fontSize: FONT.small, color: colors.subText, marginTop: 2 },
+    iconButton: { padding: 6, marginLeft: 2 },
+    amountRow: { flexDirection: 'row', alignItems: 'baseline', marginTop: SPACING.lg, marginBottom: SPACING.sm },
+    goalAmount: { fontSize: FONT.h2, fontWeight: '800', color: colors.primary },
+    goalTarget: { fontSize: FONT.body, color: colors.subText, flex: 1 },
+    percent: { fontSize: FONT.body, fontWeight: '800', color: colors.text },
+    depositRow: { flexDirection: 'row', alignItems: 'center', marginTop: SPACING.md },
+    depositButton: { marginTop: 0, marginLeft: SPACING.sm },
+    whyCard: { flexDirection: 'row', alignItems: 'center' },
+    topBox: {
+      backgroundColor: colors.primarySoft,
+      borderRadius: RADIUS.md,
+      padding: SPACING.md,
+      marginTop: SPACING.md,
+    },
+    topText: { color: colors.text, fontWeight: '700', fontSize: FONT.small + 1 },
+    categoryRow: { marginTop: SPACING.md },
+    categoryTop: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 },
+    categoryName: { fontSize: FONT.body - 1, fontWeight: '700', color: colors.text },
+    categoryAmount: { fontSize: FONT.body - 1, fontWeight: '700', color: colors.text },
+  });

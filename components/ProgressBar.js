@@ -1,28 +1,23 @@
-// this is our custom animated progress bar (Week 10 - Showing Progress)
-// props: progress, min, max, barColor, backColor, borderColor
-// Kris can reuse this for savings goal progress too
 import * as React from 'react';
 import { useState, useRef, useEffect } from 'react';
 import { View, StyleSheet, Animated } from 'react-native';
 
+// This is the part where we draw a bar that fills up smoothly
 export default function ProgressBar(props) {
-  // this animated value moves smoothly from the old % to the new %
   const animatedProgressValue = useRef(new Animated.Value(0)).current;
   const [progressValue, setProgressValue] = useState(0);
 
-  // this listens to the animation and saves the current % in state
+  // This is the part where we save the moving number in state so the bar can redraw
   useEffect(() => {
     const listener = animatedProgressValue.addListener((callback) => {
       setProgressValue(callback.value);
     });
-    // this removes the listener when the bar is removed from the screen
     return () => animatedProgressValue.removeListener(listener);
   }, [animatedProgressValue]);
 
-  // this runs the animation every time the progress number changes
+  // This is the part where the bar animates every time the progress changes
   useEffect(() => {
     let progress = getProgress(props);
-    // this keeps the bar between 0% and 100%
     if (progress > 100) {
       progress = 100;
     }
@@ -36,27 +31,34 @@ export default function ProgressBar(props) {
     }).start();
   }, [animatedProgressValue, props.progress, props.max]);
 
+  let height = 10;
+  if (props.height) {
+    height = props.height;
+  }
+
   return (
     <View
       style={[
         styles.container,
-        { backgroundColor: props.backColor, borderColor: props.borderColor },
+        { backgroundColor: props.backColor, height: height, borderRadius: height / 2 },
       ]}
     >
       <View
         style={[
           styles.bar,
-          { width: progressValue + '%', backgroundColor: props.barColor },
+          { width: progressValue + '%', backgroundColor: props.barColor, borderRadius: height / 2 },
         ]}
       />
     </View>
   );
 }
 
-// this works out the percentage from the progress, min and max values
+// This is the part where we work out the percentage from the progress, min and max
 function getProgress(props) {
-  const min = props.min || 0;
-  // if there is no max (for example no limit set) the bar stays empty
+  let min = 0;
+  if (props.min) {
+    min = props.min;
+  }
   if (!props.max || props.max - min <= 0) {
     return 0;
   }
@@ -65,10 +67,7 @@ function getProgress(props) {
 
 const styles = StyleSheet.create({
   container: {
-    borderWidth: 1,
-    height: 14,
     overflow: 'hidden',
-    borderRadius: 7,
     width: '100%',
   },
   bar: {
@@ -76,6 +75,5 @@ const styles = StyleSheet.create({
     top: 0,
     left: 0,
     bottom: 0,
-    borderRadius: 7,
   },
 });
