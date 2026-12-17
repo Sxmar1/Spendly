@@ -42,3 +42,7 @@ yarn-error.*
 
 # course lecture notes + proposal (kept locally, not pushed)
 Rescorces/
+
+# built app files (go in the submission zip, not git)
+*.apk
+*.aab

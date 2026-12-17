@@ -1,34 +1,47 @@
-// this reducer looks after the monthly budget and the limit for each category
-import { SET_MONTHLY_LIMIT, SET_CATEGORY_LIMIT } from '../actionTypes';
+import { SET_MONTHLY_LIMIT, SET_CATEGORY_LIMIT, CONVERT_CURRENCY } from '../actionTypes';
+import { roundMoney } from '../../utils/helpers';
 
-// this is the starting budget when the app first opens
-// a category limit of 0 means "no limit set"
+// This is the part where every user starts with no budget (0 means no limit set)
 const initialState = {
-  monthlyLimit: 2000,
+  monthlyLimit: 0,
   categoryLimits: {
-    Groceries: 400,
-    Transportation: 200,
-    Shopping: 150,
-    Entertainment: 100,
-    Bills: 1000,
+    Groceries: 0,
+    Transportation: 0,
+    Shopping: 0,
+    Entertainment: 0,
+    Bills: 0,
     Other: 0,
   },
 };
 
 export default function budgetReducer(state = initialState, action) {
   switch (action.type) {
+    // This is the part where we save the new total monthly spending limit
     case SET_MONTHLY_LIMIT: {
-      // this is where we save the new total monthly spending limit
-      const { limit } = action.payload;
+      const limit = action.payload.limit;
       return { ...state, monthlyLimit: limit };
     }
 
+    // This is the part where we save the limit for just one category
     case SET_CATEGORY_LIMIT: {
-      // this is where we save the limit for just one category
-      const { category, limit } = action.payload;
+      const category = action.payload.category;
+      const limit = action.payload.limit;
+      const newLimits = { ...state.categoryLimits };
+      newLimits[category] = limit;
+      return { ...state, categoryLimits: newLimits };
+    }
+
+    // This is the part where the monthly limit and every category limit change currency
+    case CONVERT_CURRENCY: {
+      const rate = action.payload.rate;
+      const newLimits = {};
+      Object.keys(state.categoryLimits).forEach((category) => {
+        newLimits[category] = roundMoney(state.categoryLimits[category] * rate);
+      });
       return {
         ...state,
-        categoryLimits: { ...state.categoryLimits, [category]: limit },
+        monthlyLimit: roundMoney(state.monthlyLimit * rate),
+        categoryLimits: newLimits,
       };
     }
 

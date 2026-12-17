@@ -1,20 +1,12 @@
-// Budget screen
-// set a monthly spending limit + a limit per category, and see what is left
 import React, { useState } from 'react';
-import {
-  View,
-  Text,
-  TextInput,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  Modal,
-  Alert,
-} from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { connect } from 'react-redux';
 import ProgressBar from '../components/ProgressBar';
+import { Button, Card, ErrorText, Field, ModalSheet, Screen, SectionHeader } from '../components/ui';
 import { setMonthlyLimit, setCategoryLimit } from '../redux/actions';
-import { COLORS } from '../constants/colors';
+import { useThemedStyles } from '../hooks/useTheme';
+import { SPACING, RADIUS, FONT } from '../constants/theme';
 import { EXPENSE_CATEGORIES, CATEGORY_ICONS, CATEGORY_COLORS } from '../constants/categories';
 import {
   formatMoney,
@@ -26,38 +18,86 @@ import {
   showMessage,
 } from '../utils/helpers';
 
+// This is the part where we build the budget screen
 function BudgetScreen({ transactions, budget, currency, saveMonthlyLimit, saveCategoryLimit }) {
-  // these control the pop-up Modal used to edit a limit (Week 11 - Modal)
-  const [showModal, setShowModal] = useState(false);
-  const [editingName, setEditingName] = useState(''); // 'monthly' or a category name
-  const [limitText, setLimitText] = useState('');
+  const { colors, styles } = useThemedStyles(makeStyles);
 
-  // this is where we work out this month's spending
+  const [showModal, setShowModal] = useState(false);
+  const [editingName, setEditingName] = useState('');
+  const [limitText, setLimitText] = useState('');
+  const [limitError, setLimitError] = useState('');
+
+  // This is the part where we work out what we spent this month
   const thisMonth = getThisMonthTransactions(transactions);
   const totals = getTotals(thisMonth);
   const spentByCategory = getSpendingByCategory(thisMonth);
 
-  // this is where we calculate the remaining monthly budget
-  const remaining = budget.monthlyLimit - totals.expenses;
-  const percentUsed =
-    budget.monthlyLimit > 0 ? Math.round((totals.expenses / budget.monthlyLimit) * 100) : 0;
+  // This is the part where we work out how much of the monthly budget is left
+  const hasBudget = budget.monthlyLimit > 0;
 
-  // this opens the Modal and fills in the current limit
+  let remaining = 0;
+  let percentUsed = 0;
+  if (hasBudget) {
+    remaining = budget.monthlyLimit - totals.expenses;
+    percentUsed = Math.round((totals.expenses / budget.monthlyLimit) * 100);
+  }
+
+  // This is the part where we decide the text and colours for the monthly card
+  let limitValue = 'Not set';
+  let leftValue = '-';
+  let percentText = 'Set a monthly limit to start tracking your budget';
+  if (hasBudget) {
+    limitValue = formatMoney(budget.monthlyLimit, currency);
+    leftValue = formatMoney(Math.abs(remaining), currency);
+    percentText = percentUsed + '% of your budget used';
+  }
+
+  let leftLabel = 'Left';
+  let leftColor = colors.income;
+  let monthlyBarColor = colors.primary;
+  if (remaining < 0) {
+    leftLabel = 'Over by';
+    leftColor = colors.expense;
+    monthlyBarColor = colors.expense;
+  }
+
+  let modalTitle = editingName + ' limit';
+  if (editingName === 'monthly') {
+    modalTitle = 'Monthly limit';
+  }
+
+  // This is the part where we open the pop up and fill in the current limit
   const openEditor = (name) => {
-    const currentLimit =
-      name === 'monthly' ? budget.monthlyLimit : budget.categoryLimits[name] || 0;
+    let currentLimit = 0;
+    if (name === 'monthly') {
+      currentLimit = budget.monthlyLimit;
+    } else if (budget.categoryLimits[name]) {
+      currentLimit = budget.categoryLimits[name];
+    }
+
+    let startText = '';
+    if (currentLimit > 0) {
+      startText = String(currentLimit);
+    }
+
     setEditingName(name);
-    setLimitText(String(currentLimit));
+    setLimitText(startText);
+    setLimitError('');
     setShowModal(true);
   };
 
-  // this is where we save the new limit to the store
+  // This is the part where we check the new limit and save it to the store
   const saveLimit = () => {
-    const newLimit = parseFloat(limitText);
+    let newLimit = 0;
+    if (limitText.trim() !== '') {
+      newLimit = parseFloat(limitText);
+    }
+
     if (isNaN(newLimit) || newLimit < 0) {
-      Alert.alert('Oops', 'Please enter a number (0 or more).');
+      setLimitError('Please enter a number (0 or more).');
       return;
     }
+
     if (editingName === 'monthly') {
       saveMonthlyLimit(newLimit);
       showMessage('Monthly budget updated');
@@ -68,149 +108,149 @@ function BudgetScreen({ transactions, budget, currency, saveMonthlyLimit, saveCa
     setShowModal(false);
   };
 
-  // this draws one category row with its own progress bar
+  // This is the part where we draw one category row with its own progress bar
   const renderCategoryRow = (category) => {
-    const spent = spentByCategory[category] || 0;
-    const limit = budget.categoryLimits[category] || 0;
+    let spent = 0;
+    if (spentByCategory[category]) {
+      spent = spentByCategory[category];
+    }
+
+    let limit = 0;
+    if (budget.categoryLimits[category]) {
+      limit = budget.categoryLimits[category];
+    }
+
     const left = limit - spent;
     const isOver = limit > 0 && spent > limit;
 
-    // this decides what the small text under the bar says
-    let statusText = 'No limit set · tap to add one';
+    let statusText = 'No limit · tap to add one';
+    if (limit > 0 && isOver) {
+      statusText = formatMoney(Math.abs(left), currency) + ' over limit';
+    } else if (limit > 0) {
+      statusText = formatMoney(left, currency) + ' left';
+    }
+
+    let limitLabel = '';
     if (limit > 0) {
-      statusText = isOver
-        ? formatMoney(Math.abs(left), currency) + ' over limit!'
-        : formatMoney(left, currency) + ' left';
+      limitLabel = ' / ' + formatMoney(limit, currency);
+    }
+
+    let barColor = CATEGORY_COLORS[category];
+    let statusStyle = styles.statusText;
+    if (isOver) {
+      barColor = colors.expense;
+      statusStyle = [styles.statusText, { color: colors.expense, fontWeight: '700' }];
     }
 
     return (
       <TouchableOpacity
         key={category}
+        activeOpacity={0.8}
         style={styles.categoryRow}
         onPress={() => openEditor(category)}
       >
-        <View style={styles.categoryTop}>
-          <Text style={styles.categoryName}>
-            {CATEGORY_ICONS[category]} {category}
-          </Text>
-          <Text style={styles.categoryAmount}>
-            {formatMoney(spent, currency)}
-            {limit > 0 ? ' / ' + formatMoney(limit, currency) : ''}
-          </Text>
+        <View style={[styles.categoryIcon, { backgroundColor: CATEGORY_COLORS[category] + '22' }]}>
+          <Text style={{ fontSize: 18 }}>{CATEGORY_ICONS[category]}</Text>
         </View>
-        <ProgressBar
-          progress={spent}
-          min={0}
-          max={limit}
-          barColor={isOver ? COLORS.expense : CATEGORY_COLORS[category]}
-          backColor={COLORS.primaryLight}
-          borderColor={COLORS.border}
-        />
-        <Text style={[styles.statusText, isOver && { color: COLORS.expense }]}>
-          {statusText}
-        </Text>
+        <View style={{ flex: 1 }}>
+          <View style={styles.categoryTop}>
+            <Text style={styles.categoryName}>{category}</Text>
+            <Text style={styles.categoryAmount}>
+              {formatMoney(spent, currency)}
+              <Text style={styles.categoryLimit}>{limitLabel}</Text>
+            </Text>
+          </View>
+          <ProgressBar
+            progress={spent}
+            min={0}
+            max={limit}
+            barColor={barColor}
+            backColor={colors.cardAlt}
+            height={8}
+          />
+          <Text style={statusStyle}>{statusText}</Text>
+        </View>
       </TouchableOpacity>
     );
   };
 
   return (
-    <View style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.content}>
-        {/* ---------- monthly budget card ---------- */}
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>{getCurrentMonthName()} Budget</Text>
-
-          <View style={styles.statsRow}>
-            <View style={styles.stat}>
-              <Text style={styles.statLabel}>Limit</Text>
-              <Text style={styles.statValue}>{formatMoney(budget.monthlyLimit, currency)}</Text>
-            </View>
-            <View style={styles.stat}>
-              <Text style={styles.statLabel}>Spent</Text>
-              <Text style={[styles.statValue, { color: COLORS.expense }]}>
-                {formatMoney(totals.expenses, currency)}
-              </Text>
-            </View>
-            <View style={styles.stat}>
-              <Text style={styles.statLabel}>{remaining < 0 ? 'Over by' : 'Remaining'}</Text>
-              <Text
-                style={[
-                  styles.statValue,
-                  { color: remaining < 0 ? COLORS.expense : COLORS.income },
-                ]}
-              >
-                {formatMoney(Math.abs(remaining), currency)}
-              </Text>
-            </View>
-          </View>
-
-          <ProgressBar
-            progress={totals.expenses}
-            min={0}
-            max={budget.monthlyLimit}
-            barColor={remaining < 0 ? COLORS.expense : COLORS.primary}
-            backColor={COLORS.primaryLight}
-            borderColor={COLORS.border}
-          />
-          <Text style={styles.percentText}>{percentUsed}% of your budget used</Text>
-
-          <TouchableOpacity style={styles.editButton} onPress={() => openEditor('monthly')}>
-            <Text style={styles.editButtonText}>Edit Monthly Limit</Text>
+    <Screen contentStyle={{ paddingTop: SPACING.xs }}>
+      {/* This is the part where we show the monthly budget card */}
+      <Card style={{ marginTop: SPACING.sm }}>
+        <View style={styles.cardHeader}>
+          <Text style={styles.cardTitle}>{getCurrentMonthName()}</Text>
+          <TouchableOpacity onPress={() => openEditor('monthly')} hitSlop={8}>
+            <Ionicons name="create-outline" size={20} color={colors.primary} />
           </TouchableOpacity>
         </View>
 
-        {/* ---------- category breakdown ---------- */}
-        <Text style={styles.sectionTitle}>Spending by Category</Text>
-        <Text style={styles.hint}>Tap a category to change its limit</Text>
-        {EXPENSE_CATEGORIES.map((category) => renderCategoryRow(category))}
-      </ScrollView>
-
-      {/* ---------- pop-up to edit a limit (Week 11 - Modal) ---------- */}
-      <Modal
-        animationType="slide"
-        transparent={true}
-        visible={showModal}
-        onRequestClose={() => setShowModal(false)}
-      >
-        <View style={styles.modalBackground}>
-          <View style={styles.modalView}>
-            <Text style={styles.modalTitle}>
-              {editingName === 'monthly' ? 'Monthly Limit' : editingName + ' Limit'}
+        <View style={styles.statsRow}>
+          <View style={styles.stat}>
+            <Text style={styles.statLabel}>Limit</Text>
+            <Text style={styles.statValue}>{limitValue}</Text>
+          </View>
+          <View style={styles.stat}>
+            <Text style={styles.statLabel}>Spent</Text>
+            <Text style={[styles.statValue, { color: colors.expense }]}>
+              {formatMoney(totals.expenses, currency)}
             </Text>
-            <Text style={styles.modalHint}>Enter 0 for no limit</Text>
-            <TextInput
-              style={styles.modalInput}
-              keyboardType="decimal-pad"
-              value={limitText}
-              onChangeText={setLimitText}
-              autoFocus={true}
-            />
-            <View style={styles.modalButtons}>
-              <TouchableOpacity
-                style={[styles.modalButton, styles.cancelButton]}
-                onPress={() => setShowModal(false)}
-              >
-                <Text style={styles.cancelText}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.modalButton} onPress={saveLimit}>
-                <Text style={styles.saveText}>Save</Text>
-              </TouchableOpacity>
-            </View>
+          </View>
+          <View style={styles.stat}>
+            <Text style={styles.statLabel}>{leftLabel}</Text>
+            <Text style={[styles.statValue, { color: leftColor }]}>{leftValue}</Text>
           </View>
         </View>
-      </Modal>
-    </View>
+
+        <ProgressBar
+          progress={totals.expenses}
+          min={0}
+          max={budget.monthlyLimit}
+          barColor={monthlyBarColor}
+          backColor={colors.cardAlt}
+          height={10}
+        />
+        <Text style={styles.percentText}>{percentText}</Text>
+
+        {!hasBudget && (
+          <Button title="Set Monthly Limit" icon="add" onPress={() => openEditor('monthly')} />
+        )}
+      </Card>
+
+      {/* This is the part where we show every category with its limit */}
+      <SectionHeader title="By category" />
+      <Text style={styles.hint}>Tap a category to change its limit</Text>
+      {EXPENSE_CATEGORIES.map((category) => renderCategoryRow(category))}
+
+      {/* This is the part where we show the pop up to change a limit */}
+      <ModalSheet visible={showModal} onClose={() => setShowModal(false)} title={modalTitle}>
+        <Field
+          placeholder="0.00"
+          keyboardType="decimal-pad"
+          value={limitText}
+          onChangeText={(value) => {
+            setLimitText(value);
+            setLimitError('');
+          }}
+          autoFocus={true}
+          hint="Leave empty or enter 0 for no limit"
+          inputStyle={{ fontSize: 22, fontWeight: '700' }}
+        />
+        <ErrorText text={limitError} />
+        <Button title="Save" onPress={saveLimit} style={{ marginTop: SPACING.lg }} />
+      </ModalSheet>
+    </Screen>
   );
 }
 
-// this gives the screen the data it needs from the store (Week 6)
+// This is the part where we get the data we need from the redux store
 const mapStateToProps = (state) => ({
   transactions: state.transactions.list,
   budget: state.budget,
   currency: getCurrencySymbol(state),
 });
 
-// this gives the screen functions that send budget actions to the store
+// This is the part where we send the new limits to the redux store
 const mapDispatchToProps = (dispatch) => ({
   saveMonthlyLimit: (limit) => dispatch(setMonthlyLimit(limit)),
   saveCategoryLimit: (category, limit) => dispatch(setCategoryLimit(category, limit)),
@@ -218,78 +258,49 @@ const mapDispatchToProps = (dispatch) => ({
 
 export default connect(mapStateToProps, mapDispatchToProps)(BudgetScreen);
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: COLORS.background },
-  content: { padding: 16, paddingBottom: 30 },
-  card: {
-    backgroundColor: COLORS.card,
-    borderRadius: 16,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  cardTitle: { fontSize: 20, fontWeight: 'bold', color: COLORS.text, marginBottom: 12 },
-  statsRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12 },
-  stat: { flex: 1, alignItems: 'center' },
-  statLabel: { fontSize: 12, color: COLORS.subText },
-  statValue: { fontSize: 16, fontWeight: 'bold', color: COLORS.text, marginTop: 2 },
-  percentText: { fontSize: 13, color: COLORS.subText, marginTop: 6 },
-  editButton: {
-    backgroundColor: COLORS.primary,
-    padding: 12,
-    borderRadius: 25,
-    alignItems: 'center',
-    marginTop: 14,
-  },
-  editButtonText: { color: 'white', fontWeight: 'bold', fontSize: 15 },
-  sectionTitle: { fontSize: 18, fontWeight: 'bold', color: COLORS.text, marginTop: 22 },
-  hint: { fontSize: 13, color: COLORS.subText, marginBottom: 8 },
-  categoryRow: {
-    backgroundColor: COLORS.card,
-    borderRadius: 12,
-    padding: 12,
-    marginVertical: 5,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  categoryTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 8,
-  },
-  categoryName: { fontSize: 15, fontWeight: 'bold', color: COLORS.text },
-  categoryAmount: { fontSize: 14, color: COLORS.text },
-  statusText: { fontSize: 12, color: COLORS.subText, marginTop: 5 },
-  modalBackground: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: 'rgba(0,0,0,0.4)',
-  },
-  modalView: {
-    width: '85%',
-    backgroundColor: 'white',
-    borderRadius: 16,
-    padding: 20,
-  },
-  modalTitle: { fontSize: 20, fontWeight: 'bold', color: COLORS.text },
-  modalHint: { fontSize: 13, color: COLORS.subText, marginBottom: 12 },
-  modalInput: {
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 12,
-    padding: 12,
-    fontSize: 18,
-  },
-  modalButtons: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: 16 },
-  modalButton: {
-    backgroundColor: COLORS.primary,
-    paddingVertical: 10,
-    paddingHorizontal: 22,
-    borderRadius: 20,
-    marginLeft: 10,
-  },
-  cancelButton: { backgroundColor: COLORS.primaryLight },
-  cancelText: { color: COLORS.primaryDark, fontWeight: 'bold' },
-  saveText: { color: 'white', fontWeight: 'bold' },
-});
+// This is the part where we make the styles for this screen
+const makeStyles = (colors, isDark) => {
+  let rowBorder = {
+    elevation: 1,
+    shadowColor: colors.shadow,
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+  };
+  if (isDark) {
+    rowBorder = { borderWidth: 1, borderColor: colors.border };
+  }
+
+  return StyleSheet.create({
+    cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+    cardTitle: { fontSize: FONT.h2, fontWeight: '800', color: colors.text },
+    statsRow: { flexDirection: 'row', marginVertical: SPACING.lg },
+    stat: { flex: 1 },
+    statLabel: { fontSize: FONT.small - 1, color: colors.subText, fontWeight: '600' },
+    statValue: { fontSize: FONT.h3, fontWeight: '800', color: colors.text, marginTop: 2 },
+    percentText: { fontSize: FONT.small, color: colors.subText, marginTop: SPACING.sm },
+    hint: { fontSize: FONT.small, color: colors.subText, marginBottom: SPACING.xs },
+    categoryRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: colors.card,
+      borderRadius: RADIUS.md + 2,
+      padding: SPACING.md,
+      marginVertical: 5,
+      ...rowBorder,
+    },
+    categoryIcon: {
+      width: 42,
+      height: 42,
+      borderRadius: 13,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginRight: SPACING.md,
+    },
+    categoryTop: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: SPACING.sm },
+    categoryName: { fontSize: FONT.body, fontWeight: '700', color: colors.text },
+    categoryAmount: { fontSize: FONT.small + 1, fontWeight: '700', color: colors.text },
+    categoryLimit: { color: colors.subText, fontWeight: '500' },
+    statusText: { fontSize: FONT.small - 1, color: colors.subText, marginTop: 6 },
+  });
+};

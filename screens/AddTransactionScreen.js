@@ -1,236 +1,494 @@
-// Add / Edit Transaction screen
-// if we get a transaction in route.params we are EDITING, otherwise we are ADDING
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from "react";
 import {
   View,
   Text,
   TextInput,
   StyleSheet,
-  ScrollView,
   TouchableOpacity,
-  Alert,
-} from 'react-native';
-import { Picker } from '@react-native-picker/picker';
-import { connect } from 'react-redux';
-import { addTransaction, editTransaction, deleteTransaction } from '../redux/actions';
-import { COLORS } from '../constants/colors';
-import { EXPENSE_CATEGORIES, INCOME_CATEGORIES } from '../constants/categories';
-import { getTodayString, isValidDate, makeId, showMessage } from '../utils/helpers';
+} from "react-native";
+import { connect } from "react-redux";
+import DateField from "../components/DateField";
+import {
+  Button,
+  Card,
+  Chip,
+  ErrorText,
+  Field,
+  ModalSheet,
+  PickerField,
+  Screen,
+} from "../components/ui";
+import {
+  addTransaction,
+  editTransaction,
+  deleteTransaction,
+  rateTransaction,
+} from "../redux/actions";
+import { useThemedStyles } from "../hooks/useTheme";
+import { SPACING, RADIUS, FONT } from "../constants/theme";
+import { EXPENSE_CATEGORIES, INCOME_CATEGORIES } from "../constants/categories";
+import { MOODS } from "../constants/moods";
+import {
+  confirmAction,
+  formatMoney,
+  formatWorkTime,
+  getCurrencySymbol,
+  getTodayString,
+  isValidDate,
+  makeId,
+  showMessage,
+} from "../utils/helpers";
+import { canAskWorth } from "../utils/insights";
 
-function AddTransactionScreen({ navigation, route, onAdd, onEdit, onDelete }) {
-  // this is the transaction we are editing (or undefined when adding a new one)
-  const existing = route.params ? route.params.transaction : undefined;
+// This is the part where we build the add and edit transaction screen
+function AddTransactionScreen({
+  navigation,
+  route,
+  currency,
+  hourlyWage,
+  onAdd,
+  onEdit,
+  onDelete,
+  onRate,
+}) {
+  const { colors, styles } = useThemedStyles(makeStyles);
+
+  // This is the part where we read the route params to see if we are editing
+  let params = {};
+  if (route.params) {
+    params = route.params;
+  }
+  const existing = params.transaction;
   const isEditing = existing !== undefined;
 
-  // these hold what the user types into the form (controlled components)
-  const [type, setType] = useState(isEditing ? existing.type : 'expense');
-  const [amount, setAmount] = useState(isEditing ? String(existing.amount) : '');
-  const [category, setCategory] = useState(isEditing ? existing.category : EXPENSE_CATEGORIES[0]);
-  const [date, setDate] = useState(isEditing ? existing.date : getTodayString());
-  const [note, setNote] = useState(isEditing ? existing.note : '');
+  let prefill = {};
+  if (params.prefill) {
+    prefill = params.prefill;
+  }
 
-  // this changes the header title to "Edit Transaction" when editing (Week 7)
+  // This is the part where we work out what the form should start with
+  let startType = "expense";
+  let startAmount = "";
+  let startCategory = EXPENSE_CATEGORIES[0];
+  let startDate = getTodayString();
+  let startNote = "";
+  let startMood = "";
+
+  if (isEditing) {
+    startType = existing.type;
+    startAmount = String(existing.amount);
+    startCategory = existing.category;
+    startDate = existing.date;
+    startNote = existing.note;
+    if (existing.mood) {
+      startMood = existing.mood;
+    }
+  } else {
+    if (prefill.amount) {
+      startAmount = String(prefill.amount);
+    }
+    if (prefill.category) {
+      startCategory = prefill.category;
+    }
+  }
+
+  const [type, setType] = useState(startType);
+  const [amount, setAmount] = useState(startAmount);
+  const [category, setCategory] = useState(startCategory);
+  const [date, setDate] = useState(startDate);
+  const [note, setNote] = useState(startNote);
+  const [mood, setMood] = useState(startMood);
+  const [error, setError] = useState("");
+  const [justAdded, setJustAdded] = useState(null);
+
+  // This is the part where we change the header title when editing
   useEffect(() => {
-    navigation.setOptions({ title: isEditing ? 'Edit Transaction' : 'Add Transaction' });
+    if (isEditing) {
+      navigation.setOptions({ title: "Edit Transaction" });
+    } else {
+      navigation.setOptions({ title: "New Transaction" });
+    }
   }, [navigation, isEditing]);
 
-  // this shows the right category list for expenses or income
-  const categories = type === 'expense' ? EXPENSE_CATEGORIES : INCOME_CATEGORIES;
-
-  // this switches between Expense and Income and resets the category
+  // This is the part where we switch between expense and income
   const changeType = (newType) => {
     setType(newType);
-    setCategory(newType === 'expense' ? EXPENSE_CATEGORIES[0] : INCOME_CATEGORIES[0]);
+    if (newType === "expense") {
+      setCategory(EXPENSE_CATEGORIES[0]);
+    } else {
+      setCategory(INCOME_CATEGORIES[0]);
+    }
   };
 
-  // this is where we check the form and then save the transaction
+  // This is the part where we pick a mood or clear it if it was already picked
+  const pickMood = (key) => {
+    if (mood === key) {
+      setMood("");
+    } else {
+      setMood(key);
+    }
+  };
+
+  // This is the part where we check the form and save the transaction
   const handleSave = () => {
     const amountNumber = parseFloat(amount);
 
-    // simple checks so we don't save bad data
     if (isNaN(amountNumber) || amountNumber <= 0) {
-      Alert.alert('Oops', 'Please enter an amount bigger than 0.');
+      setError("Please enter an amount bigger than 0.");
       return;
     }
     if (!isValidDate(date)) {
-      Alert.alert('Oops', 'Please enter the date like 2026-12-15 (YYYY-MM-DD).');
+      setError("Please enter a real date like 2026-12-15 (YYYY-MM-DD).");
       return;
     }
+    setError("");
 
-    // this builds the transaction object we send to the store
+    let oldFields = {};
+    let id = "";
+    let createdAt = Date.now();
+    if (isEditing) {
+      oldFields = existing;
+      id = existing.id;
+      if (existing.createdAt) {
+        createdAt = existing.createdAt;
+      }
+    } else {
+      id = makeId();
+    }
+
+    let savedMood = undefined;
+    if (type === "expense" && mood !== "") {
+      savedMood = mood;
+    }
+
     const transaction = {
-      id: isEditing ? existing.id : makeId(),
+      ...oldFields,
+      id: id,
       type: type,
       amount: amountNumber,
       category: category,
       date: date,
       note: note.trim(),
+      mood: savedMood,
+      createdAt: createdAt,
     };
 
     if (isEditing) {
       onEdit(transaction);
-      showMessage('Transaction updated');
-    } else {
-      onAdd(transaction);
-      showMessage(type === 'expense' ? 'Expense added' : 'Income added');
+      showMessage("Transaction updated");
+      navigation.goBack();
+      return;
     }
-    // this sends the user back to the screen they came from
+
+    onAdd(transaction);
+
+    if (canAskWorth(transaction)) {
+      setJustAdded(transaction);
+      return;
+    }
+
+    if (type === "expense") {
+      showMessage("Expense added");
+    } else {
+      showMessage("Income added");
+    }
     navigation.goBack();
   };
 
-  // this asks "are you sure?" before deleting (Week 11 - Alert)
+  // This is the part where we save the worth it answer and close the screen
+  const answerWorth = (answer) => {
+    if (answer === "later") {
+      showMessage("Expense added. We'll ask you tomorrow.");
+    } else {
+      onRate(justAdded.id, answer);
+      showMessage("Expense added");
+    }
+    setJustAdded(null);
+    navigation.goBack();
+  };
+
+  // This is the part where we ask before deleting the transaction
   const handleDelete = () => {
-    Alert.alert('Delete transaction', 'This cannot be undone. Delete it?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: () => {
-          onDelete(existing.id);
-          showMessage('Transaction deleted');
-          navigation.goBack();
-        },
+    confirmAction(
+      "Delete transaction",
+      "This cannot be undone. Delete it?",
+      "Delete",
+      () => {
+        onDelete(existing.id);
+        showMessage("Transaction deleted");
+        navigation.goBack();
       },
-    ]);
+    );
+  };
+
+  // This is the part where we get the values the screen needs before drawing it
+  let categories = INCOME_CATEGORIES;
+  let typeColor = colors.income;
+  let typeName = "Income";
+  if (type === "expense") {
+    categories = EXPENSE_CATEGORIES;
+    typeColor = colors.expense;
+    typeName = "Expense";
+  }
+
+  const categoryItems = categories.map((item) => {
+    return { label: item, value: item };
+  });
+
+  const typedAmount = parseFloat(amount);
+  let workTime = "";
+  if (type === "expense" && typedAmount > 0) {
+    workTime = formatWorkTime(typedAmount, hourlyWage);
+  }
+
+  let shownAmount = amount;
+  if (amount === "") {
+    shownAmount = "0.00";
+  }
+  let letterCount = shownAmount.length;
+  if (letterCount < 4) {
+    letterCount = 4;
+  }
+  const amountWidth = letterCount * 30 + 12;
+
+  let saveTitle = "Add " + typeName;
+  let saveIcon = "add";
+  if (isEditing) {
+    saveTitle = "Save Changes";
+    saveIcon = "checkmark";
+  }
+
+  let justAddedText = "";
+  if (justAdded) {
+    justAddedText =
+      formatMoney(justAdded.amount, currency) + " on " + justAdded.category;
+    if (justAdded.note) {
+      justAddedText = justAddedText + " · " + justAdded.note;
+    }
+  }
+
+  // This is the part where we draw one of the expense or income buttons
+  const renderTypeButton = (option, label, activeColor) => {
+    const isActive = type === option;
+    return (
+      <TouchableOpacity
+        key={option}
+        activeOpacity={0.8}
+        style={[
+          styles.typeButton,
+          isActive && { backgroundColor: activeColor },
+        ]}
+        onPress={() => changeType(option)}
+      >
+        <Text style={[styles.typeText, isActive && styles.typeTextActive]}>
+          {label}
+        </Text>
+      </TouchableOpacity>
+    );
   };
 
   return (
-    <ScrollView
-      style={styles.screen}
-      contentContainerStyle={styles.content}
-      keyboardShouldPersistTaps="handled"
-    >
-      {/* ---------- Expense / Income toggle ---------- */}
+    <Screen contentStyle={{ paddingTop: SPACING.xs }}>
+      {/* This is the part where we show the expense and income switch */}
       <View style={styles.typeRow}>
-        <TouchableOpacity
-          style={[styles.typeButton, type === 'expense' && { backgroundColor: COLORS.expense }]}
-          onPress={() => changeType('expense')}
-        >
-          <Text style={[styles.typeText, type === 'expense' && styles.typeTextActive]}>
-            Expense
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.typeButton, type === 'income' && { backgroundColor: COLORS.income }]}
-          onPress={() => changeType('income')}
-        >
-          <Text style={[styles.typeText, type === 'income' && styles.typeTextActive]}>
-            Income
-          </Text>
-        </TouchableOpacity>
+        {renderTypeButton("expense", "Expense", colors.expense)}
+        {renderTypeButton("income", "Income", colors.income)}
       </View>
 
-      {/* ---------- amount ---------- */}
-      <Text style={styles.label}>Amount</Text>
-      <TextInput
-        style={styles.input}
-        placeholder="0.00"
-        keyboardType="decimal-pad"
-        value={amount}
-        onChangeText={setAmount}
-      />
-
-      {/* ---------- category (Week 5 - Picker) ---------- */}
-      <Text style={styles.label}>Category</Text>
-      <View style={styles.pickerBox}>
-        <Picker selectedValue={category} onValueChange={(value) => setCategory(value)}>
-          {categories.map((item) => (
-            <Picker.Item key={item} label={item} value={item} />
-          ))}
-        </Picker>
+      {/* This is the part where we show the big amount box */}
+      <View style={styles.amountBox}>
+        <Text style={[styles.currency, { color: typeColor }]}>{currency}</Text>
+        <TextInput
+          style={[styles.amountInput, { color: typeColor, width: amountWidth }]}
+          placeholder="0.00"
+          placeholderTextColor={colors.subText}
+          keyboardType="decimal-pad"
+          value={amount}
+          onChangeText={(value) => {
+            setAmount(value);
+            setError("");
+          }}
+        />
       </View>
+      {workTime !== "" && (
+        <Text style={styles.workTime}>⏱ That's {workTime}</Text>
+      )}
 
-      {/* ---------- date ---------- */}
-      <Text style={styles.label}>Date (YYYY-MM-DD)</Text>
-      <TextInput
-        style={styles.input}
-        placeholder="2026-12-15"
-        value={date}
-        onChangeText={setDate}
-        maxLength={10}
+      <Card style={{ marginTop: SPACING.lg, paddingTop: SPACING.xs }}>
+        {/* This is the part where we show the category dropdown */}
+        <PickerField
+          label="Category"
+          selectedValue={category}
+          onValueChange={(value) => setCategory(value)}
+          items={categoryItems}
+        />
+
+        {/* This is the part where we show the mood chips for expenses */}
+        {type === "expense" && (
+          <View style={{ marginTop: SPACING.md }}>
+            <Text style={styles.label}>How did you feel? (optional)</Text>
+            <View style={styles.moodRow}>
+              {MOODS.map((item) => (
+                <Chip
+                  key={item.key}
+                  emoji={item.emoji}
+                  label={item.label}
+                  active={mood === item.key}
+                  onPress={() => pickMood(item.key)}
+                />
+              ))}
+            </View>
+          </View>
+        )}
+
+        {/* This is the part where we show the date and the note */}
+        <DateField label="Date" value={date} onChange={setDate} />
+        <Field
+          label="Note (optional)"
+          placeholder="e.g. Lunch with friends"
+          value={note}
+          onChangeText={setNote}
+          multiline={true}
+          inputStyle={styles.noteInput}
+        />
+      </Card>
+
+      <ErrorText text={error} style={{ marginTop: SPACING.md }} />
+
+      {/* This is the part where we show the save and delete buttons */}
+      <Button
+        title={saveTitle}
+        icon={saveIcon}
+        onPress={handleSave}
+        style={{ marginTop: SPACING.lg }}
       />
+      {isEditing && (
+        <Button
+          title="Delete Transaction"
+          icon="trash-outline"
+          variant="danger"
+          onPress={handleDelete}
+        />
+      )}
 
-      {/* ---------- note ---------- */}
-      <Text style={styles.label}>Note (optional)</Text>
-      <TextInput
-        style={[styles.input, styles.noteInput]}
-        placeholder="e.g. Lunch with friends"
-        value={note}
-        onChangeText={setNote}
-        multiline={true}
-      />
-
-      {/* ---------- buttons ---------- */}
-      <TouchableOpacity style={styles.saveButton} onPress={handleSave}>
-        <Text style={styles.saveText}>{isEditing ? 'Save Changes' : 'Add Transaction'}</Text>
-      </TouchableOpacity>
-
-      {isEditing ? (
-        <TouchableOpacity style={styles.deleteButton} onPress={handleDelete}>
-          <Text style={styles.deleteText}>Delete Transaction</Text>
-        </TouchableOpacity>
-      ) : null}
-    </ScrollView>
+      {/* This is the part where we ask if the new expense was worth it */}
+      <ModalSheet
+        visible={justAdded !== null}
+        onClose={() => answerWorth("later")}
+        title="Was it worth it?"
+      >
+        {justAdded && <Text style={styles.modalHint}>{justAddedText}</Text>}
+        <View style={styles.worthRow}>
+          <TouchableOpacity
+            activeOpacity={0.8}
+            style={[
+              styles.worthButton,
+              { backgroundColor: colors.expenseSoft },
+            ]}
+            onPress={() => answerWorth("no")}
+          >
+            <Text style={styles.worthEmoji}>👎</Text>
+            <Text style={styles.worthText}>Not worth it</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            activeOpacity={0.8}
+            style={[
+              styles.worthButton,
+              { backgroundColor: colors.primarySoft },
+            ]}
+            onPress={() => answerWorth("yes")}
+          >
+            <Text style={styles.worthEmoji}>👍</Text>
+            <Text style={styles.worthText}>Worth it</Text>
+          </TouchableOpacity>
+        </View>
+        <Button
+          title="Not sure yet · ask me tomorrow"
+          variant="ghost"
+          onPress={() => answerWorth("later")}
+        />
+      </ModalSheet>
+    </Screen>
   );
 }
 
-// this gives the screen functions that send actions to the store (Week 6)
+// This is the part where we get the data we need from the redux store
+const mapStateToProps = (state) => ({
+  currency: getCurrencySymbol(state),
+  hourlyWage: state.settings.hourlyWage,
+});
+
+// This is the part where we send add, edit, delete and rate actions to the redux store
 const mapDispatchToProps = (dispatch) => ({
   onAdd: (transaction) => dispatch(addTransaction(transaction)),
   onEdit: (transaction) => dispatch(editTransaction(transaction)),
   onDelete: (id) => dispatch(deleteTransaction(id)),
+  onRate: (id, worth) => dispatch(rateTransaction(id, worth)),
 });
 
-// this screen does not need to read the store, so the first value is null
-export default connect(null, mapDispatchToProps)(AddTransactionScreen);
+export default connect(
+  mapStateToProps,
+  mapDispatchToProps,
+)(AddTransactionScreen);
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: COLORS.background },
-  content: { padding: 16, paddingBottom: 40 },
-  typeRow: { flexDirection: 'row', marginBottom: 10 },
-  typeButton: {
-    flex: 1,
-    padding: 12,
-    marginHorizontal: 4,
-    borderRadius: 25,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    backgroundColor: COLORS.card,
-    alignItems: 'center',
-  },
-  typeText: { fontSize: 16, fontWeight: 'bold', color: COLORS.subText },
-  typeTextActive: { color: 'white' },
-  label: { fontSize: 14, fontWeight: 'bold', color: COLORS.text, marginTop: 14, marginBottom: 6 },
-  input: {
-    backgroundColor: COLORS.card,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 12,
-    padding: 12,
-    fontSize: 16,
-  },
-  noteInput: { height: 90, textAlignVertical: 'top' },
-  pickerBox: {
-    backgroundColor: COLORS.card,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 12,
-  },
-  saveButton: {
-    backgroundColor: COLORS.primary,
-    padding: 15,
-    borderRadius: 30,
-    alignItems: 'center',
-    marginTop: 24,
-  },
-  saveText: { color: 'white', fontSize: 17, fontWeight: 'bold' },
-  deleteButton: {
-    padding: 15,
-    borderRadius: 30,
-    alignItems: 'center',
-    marginTop: 12,
-    borderWidth: 1,
-    borderColor: COLORS.expense,
-  },
-  deleteText: { color: COLORS.expense, fontSize: 16, fontWeight: 'bold' },
-});
+// This is the part where we make the styles for this screen
+const makeStyles = (colors) =>
+  StyleSheet.create({
+    typeRow: {
+      flexDirection: "row",
+      backgroundColor: colors.cardAlt,
+      borderRadius: RADIUS.pill,
+      padding: 4,
+    },
+    typeButton: {
+      flex: 1,
+      paddingVertical: 10,
+      borderRadius: RADIUS.pill,
+      alignItems: "center",
+    },
+    typeText: { fontSize: FONT.body, fontWeight: "700", color: colors.subText },
+    typeTextActive: { color: "#FFFFFF" },
+    amountBox: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      marginTop: SPACING.xl,
+    },
+    currency: { fontSize: 34, fontWeight: "800", marginRight: 4 },
+    amountInput: {
+      fontSize: 48,
+      fontWeight: "800",
+      textAlign: "left",
+      padding: 0,
+    },
+    workTime: {
+      color: colors.subText,
+      textAlign: "center",
+      marginTop: 4,
+      fontSize: FONT.small,
+    },
+    label: {
+      fontSize: FONT.small,
+      fontWeight: "700",
+      color: colors.subText,
+      marginBottom: 8,
+    },
+    moodRow: { flexDirection: "row", flexWrap: "wrap" },
+    noteInput: { height: 80, textAlignVertical: "top" },
+    modalHint: { fontSize: FONT.body, color: colors.subText },
+    worthRow: { flexDirection: "row", marginTop: SPACING.lg },
+    worthButton: {
+      flex: 1,
+      alignItems: "center",
+      paddingVertical: SPACING.lg,
+      marginHorizontal: 5,
+      borderRadius: RADIUS.lg,
+    },
+    worthEmoji: { fontSize: 34 },
+    worthText: {
+      fontSize: FONT.body - 1,
+      fontWeight: "700",
+      color: colors.text,
+      marginTop: 6,
+    },
+  });
