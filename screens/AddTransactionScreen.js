@@ -131,9 +131,10 @@ function AddTransactionScreen({
 
   // This is the part where we check the form and save the transaction
   const handleSave = () => {
-    const amountNumber = parseFloat(amount);
+    // Number() rejects text like "12abc", and some Android keyboards type a comma for decimals
+    const amountNumber = Number(amount.trim().replace(',', '.'));
 
-    if (isNaN(amountNumber) || amountNumber <= 0) {
+    if (amount.trim() === '' || !Number.isFinite(amountNumber) || amountNumber <= 0) {
       setError("Please enter an amount bigger than 0.");
       return;
     }
@@ -235,7 +236,7 @@ function AddTransactionScreen({
     return { label: item, value: item };
   });
 
-  const typedAmount = parseFloat(amount);
+  const typedAmount = Number(amount.trim().replace(',', '.'));
   let workTime = "";
   if (type === "expense" && typedAmount > 0) {
     workTime = formatWorkTime(typedAmount, hourlyWage);

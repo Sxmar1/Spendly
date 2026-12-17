@@ -66,8 +66,8 @@ function AffordCheckModal({
 
   // This is the part where we check the price against the budget and goals
   const handleCheck = async () => {
-    const typedPrice = parseFloat(priceText);
-    if (isNaN(typedPrice) || typedPrice <= 0) {
+    const typedPrice = Number(priceText.trim().replace(',', '.'));
+    if (priceText.trim() === '' || !Number.isFinite(typedPrice) || typedPrice <= 0) {
       setError('Please enter a price bigger than 0.');
       setResult(null);
       return;

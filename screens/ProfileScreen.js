@@ -134,8 +134,11 @@ function ProfileScreen({ settings, saveSettings, username, logOut, convertAll })
 
   // This is the part where we log the user out
   const handleLogout = async () => {
-    await clearSession();
-    logOut();
+    try {
+      await clearSession();
+    } finally {
+      logOut();
+    }
   };
 
   // This is the part where we change light or dark mode right away

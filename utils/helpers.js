@@ -149,10 +149,11 @@ export function getSpendingByCategory(transactions) {
 export function sortNewestFirst(transactions) {
   const copy = [...transactions];
   copy.sort((a, b) => {
-    if (a.date < b.date) {
-      return 1;
+    if (a.date !== b.date) {
+      return a.date < b.date ? 1 : -1;
     }
-    return -1;
+    // Same day: the one added most recently comes first
+    return (b.createdAt || 0) - (a.createdAt || 0);
   });
   return copy;
 }

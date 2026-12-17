@@ -27,6 +27,7 @@ import {
   getCurrentMonthName,
   getTodayString,
   makeId,
+  roundMoney,
   showMessage,
 } from '../utils/helpers';
 
@@ -109,8 +110,8 @@ function GoalsScreen({
       return;
     }
 
-    const amountLeft = goal.target - goal.saved;
-    if (goal.saved + amount > goal.target) {
+    const amountLeft = roundMoney(goal.target - goal.saved);
+    if (roundMoney(goal.saved + amount) > goal.target) {
       setDepositError('That is more than you still need (' + formatMoney(amountLeft, currency) + ').');
       return;
     }

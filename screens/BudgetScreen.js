@@ -90,10 +90,10 @@ function BudgetScreen({ transactions, budget, currency, saveMonthlyLimit, saveCa
   const saveLimit = () => {
     let newLimit = 0;
     if (limitText.trim() !== '') {
-      newLimit = parseFloat(limitText);
+      newLimit = Number(limitText.trim().replace(',', '.'));
     }
 
-    if (isNaN(newLimit) || newLimit < 0) {
+    if (!Number.isFinite(newLimit) || newLimit < 0) {
       setLimitError('Please enter a number (0 or more).');
       return;
     }

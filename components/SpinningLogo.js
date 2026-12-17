@@ -7,14 +7,17 @@ export default function SpinningLogo({ size = 84 }) {
 
   // This is the part where the logo keeps spinning forever like a coin
   useEffect(() => {
-    Animated.loop(
+    const loop = Animated.loop(
       Animated.timing(spin, {
         toValue: 1,
         duration: 3000,
         easing: Easing.linear,
         useNativeDriver: true,
       })
-    ).start();
+    );
+    loop.start();
+    // Stop the spin when the screen closes
+    return () => loop.stop();
   }, []);
 
   // This is the part where we turn the spin number into a 3D turn

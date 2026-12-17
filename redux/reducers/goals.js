@@ -24,7 +24,7 @@ export default function goals(state = initialState, action) {
     case ADD_TO_GOAL: {
       const newList = state.list.map((goal) => {
         if (goal.id === action.payload.goalId) {
-          return { ...goal, saved: goal.saved + action.payload.amount };
+          return { ...goal, saved: roundMoney(goal.saved + action.payload.amount) };
         }
         return goal;
       });
