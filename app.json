@@ -22,6 +22,12 @@
     },
     "plugins": [
       "@react-native-community/datetimepicker"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "6a8b5557-11c8-472e-87c6-4f434703abff"
+      }
+    },
+    "owner": "imnot_sxamar"
   }
 }
